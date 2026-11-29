@@ -10,6 +10,8 @@ import '../player_controller.dart';
 
 import '../settings.dart';
 
+import '../widgets.dart';
+
 import 'home_page.dart';
 
 import 'library_page.dart';
@@ -88,6 +90,8 @@ class _HomeShellState extends State<HomeShell> {
 
 
 
+  LanPushReceiver? _lanPush;
+
   @override
 
   void initState() {
@@ -101,6 +105,10 @@ class _HomeShellState extends State<HomeShell> {
     // TV 模式：监听遥控器媒体键（播放/暂停/上一曲/下一曲）。
     // 仅 TV 模式生效，车机仍由 audio_service MediaSession 处理媒体键，避免重复触发。
     HardwareKeyboard.instance.addHandler(_handleMediaKey);
+
+    // 局域网配置推送：常驻监听手机端推来的 NAS / Navidrome 配置。
+    _lanPush = LanPushReceiver(onPayload: _onLanPushReceived);
+    _lanPush!.start();
 
     // [xmusic] 冷启动默认进播放页：首帧渲染后 push 一次（不重复）。
 
@@ -222,6 +230,162 @@ class _HomeShellState extends State<HomeShell> {
 
 
 
+  void _onLanPushReceived(Map<String, dynamic> payload) {
+
+    if (!mounted) return;
+
+    final sub = (payload['subsonic'] as Map?)?.cast<String, dynamic>();
+
+    final dav = (payload['webdav'] as Map?)?.cast<String, dynamic>();
+
+    if (sub == null && dav == null) return;
+
+    showDialog<void>(
+
+      context: context,
+
+      builder: (ctx) {
+
+        final lines = <String>['收到局域网配置推送：'];
+
+        if (sub != null) {
+
+          final u = sub['user']?.toString() ?? '';
+
+          final s = sub['url']?.toString() ?? '';
+
+          lines.add('Navidrome：$u@$s');
+
+        }
+
+        if (dav != null) {
+
+          final n = dav['name']?.toString() ?? '';
+
+          final u = dav['url']?.toString() ?? '';
+
+          lines.add('NAS：$n（$u）');
+
+        }
+
+        lines.add('是否应用到本机？');
+
+        return AlertDialog(
+
+          title: const Text('局域网配置推送'),
+
+          content: Text(lines.join('\n')),
+
+          actions: [
+
+            TvFocus(
+
+              enabled: true,
+
+              onSelect: () => Navigator.of(ctx).pop(),
+
+              child: Container(
+
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+
+                child: const Text('取消'),
+
+              ),
+
+            ),
+
+            TvFocus(
+
+              enabled: true,
+
+              autofocus: true,
+
+              onSelect: () {
+
+                Navigator.of(ctx).pop();
+
+                _applyLanPush(payload);
+
+              },
+
+              child: Container(
+
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+
+                decoration: BoxDecoration(
+
+                  color: Theme.of(ctx).colorScheme.primary,
+
+                  borderRadius: BorderRadius.circular(8),
+
+                ),
+
+                child: Text('应用', style: TextStyle(color: Theme.of(ctx).colorScheme.onPrimary)),
+
+              ),
+
+            ),
+
+          ],
+
+        );
+
+      },
+
+    );
+
+  }
+
+  Future<void> _applyLanPush(Map<String, dynamic> payload) async {
+
+    final sub = (payload['subsonic'] as Map?)?.cast<String, dynamic>();
+
+    if (sub != null) {
+
+      await widget.settings.saveLoginRaw(
+
+        sub['url']?.toString() ?? '',
+
+        sub['user']?.toString() ?? '',
+
+        sub['salt']?.toString() ?? '',
+
+        sub['token']?.toString() ?? '',
+
+      );
+
+    }
+
+    final dav = (payload['webdav'] as Map?)?.cast<String, dynamic>();
+
+    if (dav != null) {
+
+      await widget.settings.setWebdav(
+
+        dav['url']?.toString() ?? '',
+
+        dav['user']?.toString() ?? '',
+
+        dav['pass']?.toString() ?? '',
+
+        path: dav['path']?.toString() ?? '',
+
+        name: dav['name']?.toString() ?? '',
+
+      );
+
+    }
+
+    if (!mounted) return;
+
+    ScaffoldMessenger.of(context).showSnackBar(
+
+      SnackBar(content: const Text('已应用局域网推送的配置')),
+
+    );
+
+  }
+
   @override
 
   void dispose() {
@@ -231,6 +395,8 @@ class _HomeShellState extends State<HomeShell> {
     _tabPing.removeListener(_onTabRequest);
 
     HardwareKeyboard.instance.removeHandler(_handleMediaKey);
+
+    _lanPush?.stop();
 
     super.dispose();
 

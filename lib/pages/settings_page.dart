@@ -1061,6 +1061,78 @@ class SettingsPage extends StatelessWidget {
 
           ),
 
+          ListTile(
+
+            leading: const Icon(Icons.cast_connected_rounded),
+
+            title: const Text('推送配置到局域网设备'),
+
+            subtitle: const Text('手机/电视/车机在同一局域网时可直接推送'),
+
+            onTap: () async {
+
+              final payload = <String, dynamic>{};
+
+              if (settings.hasLogin) {
+
+                payload['subsonic'] = {
+
+                  'url': settings.serverUrl,
+
+                  'user': settings.username,
+
+                  'salt': settings.salt,
+
+                  'token': settings.token,
+
+                };
+
+              }
+
+              if (settings.webdavConfigured) {
+
+                payload['webdav'] = {
+
+                  'url': settings.webdavUrl,
+
+                  'user': settings.webdavUser,
+
+                  'pass': settings.webdavPass,
+
+                  'path': settings.webdavPath,
+
+                  'name': settings.webdavName,
+
+                };
+
+              }
+
+              final messenger = ScaffoldMessenger.of(context);
+
+              if (payload.isEmpty) {
+
+                messenger.showSnackBar(
+
+                  SnackBar(content: const Text('请先配置 NAS 或 Navidrome')),
+
+                );
+
+                return;
+
+              }
+
+              final n = await sendLanConfigPush(payload);
+
+              messenger.showSnackBar(
+
+                SnackBar(content: Text(n > 0 ? '已发送 $n 次推送，请在目标设备确认' : '推送失败')),
+
+              );
+
+            },
+
+          ),
+
           // ===== 睡前模式 =====
 
           SwitchListTile(

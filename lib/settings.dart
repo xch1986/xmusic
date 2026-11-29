@@ -672,6 +672,19 @@ class AppSettings extends ChangeNotifier {
     await _prefs.setString(_kToken, token);
   }
 
+  /// 局域网推送接收端专用：直接写入登录四元组（salt+token 令牌对可跨设备复用）。
+  Future<void> saveLoginRaw(String url, String user, String s, String t) async {
+    serverUrl = url.trim();
+    username = user.trim();
+    salt = s;
+    token = t;
+    notifyListeners();
+    await _prefs.setString(_kUrl, serverUrl);
+    await _prefs.setString(_kUser, username);
+    await _prefs.setString(_kSalt, salt);
+    await _prefs.setString(_kToken, token);
+  }
+
   Future<void> clearLogin() async {
     serverUrl = '';
     username = '';
@@ -1003,15 +1016,19 @@ double carBottomInsetOf(BuildContext context, AppSettings settings) {
   final mq = MediaQuery.of(context);
   final isCarScreen = mq.size.shortestSide >= 480;
   final isLandscape = mq.size.width > mq.size.height;
-  // TV 模式：不走车机迪友桌面避让，改用电视过扫描安全区
-  if (settings.tvMode) return tvSafeInsetOf(context);
+  // TV 模式：与车机横屏同策略，取系统 viewPadding 与设置避让值的较大者
+  if (settings.tvMode) {
+    final s = mq.viewPadding.bottom;
+    return s > settings.carBottomInset ? s : settings.carBottomInset;
+  }
   if (!isCarScreen || !isLandscape) return mq.padding.bottom;
   final sys = mq.viewPadding.bottom;
   return sys > settings.carBottomInset ? sys : settings.carBottomInset;
 }
 
 /// 电视过扫描安全区（TV safe area / overscan）：电视边缘约 5% 不显示内容，
-/// 留出固定内边距避免画面被裁切。仅在 TV 模式生效；车机仍走迪友桌面避让。
+/// 留出固定内边距避免画面被裁切。仅供 home_shell 左右 Padding 使用；
+/// 顶/底避让改由 carTopInsetOf / carBottomInsetOf 统一走设置滑块值（v0.4.434+）。
 double tvSafeInsetOf(BuildContext context) {
   return 48.0;
 }
@@ -1027,8 +1044,8 @@ double carTopInsetOf(BuildContext context, AppSettings settings) {
   final mq = MediaQuery.of(context);
   final isCarScreen = mq.size.shortestSide >= 480;
   final isLandscape = mq.size.width > mq.size.height;
-  // TV 模式：不走车机迪友桌面避让，改用电视过扫描安全区
-  if (settings.tvMode) return tvSafeInsetOf(context);
+  // TV 模式：顶部用设置里的可调避让值（与车机横屏同源）
+  if (settings.tvMode) return settings.carTopInset;
   if (!isCarScreen || !isLandscape) return 0.0;
   return settings.carTopInset;
 }

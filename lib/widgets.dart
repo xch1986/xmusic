@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:cached_network_image/cached_network_image.dart';
@@ -849,5 +851,93 @@ class _TvSliderState extends State<TvSlider> {
         child: slider,
       ),
     );
+  }
+}
+
+// ===== 局域网配置推送 =====
+// 手机与车机/电视同一局域网时，把 NAS / Navidrome 配置直接推送到目标设备。
+// 协议：UDP 广播到 kLanPushPort，包体 = kLanPushMagic + "\n" + JSON。
+// 发送端连发 3 次防丢包；接收端校验魔数后弹确认框，用户点「应用」才写配置。
+
+const int kLanPushPort = 47820;
+const String kLanPushMagic = 'XMPUSH1';
+
+/// 发送配置推送：payload 为 {"subsonic":{...},"webdav":{...}}（只带已配置段）。
+/// 连发 3 次、间隔 150ms，返回实际发送次数（0 = socket 创建失败）。
+Future<int> sendLanConfigPush(Map<String, dynamic> payload) async {
+  final data = utf8.encode('$kLanPushMagic\n${jsonEncode(payload)}');
+  RawDatagramSocket? sock;
+  try {
+    sock = await RawDatagramSocket.bind(
+      InternetAddress.anyIPv4, 0, reuseAddress: true,
+    );
+    sock.broadcastEnabled = true;
+    for (var i = 0; i < 3; i++) {
+      sock.send(data, InternetAddress('255.255.255.255'), kLanPushPort);
+      if (i < 2) await Future.delayed(const Duration(milliseconds: 150));
+    }
+    return 3;
+  } catch (_) {
+    return 0;
+  } finally {
+    sock?.close();
+  }
+}
+
+/// 局域网配置推送接收器：常驻监听 kLanPushPort，
+/// 收到合法包后经 onPayload 回调上抛（由 UI 层弹确认框）。
+class LanPushReceiver {
+  LanPushReceiver({required this.onPayload});
+
+  /// 收到合法推送包时回调（JSON 已解码为 Map）。
+  final void Function(Map<String, dynamic> payload) onPayload;
+
+  RawDatagramSocket? _sock;
+  StreamSubscription<RawSocketEvent>? _sub;
+  final Set<String> _localAddrs = {};
+
+  Future<void> start() async {
+    await _cacheLocalAddrs();
+    try {
+      _sock = await RawDatagramSocket.bind(
+        InternetAddress.anyIPv4, kLanPushPort, reuseAddress: true,
+      );
+    } catch (_) {
+      return;
+    }
+    _sub = _sock!.listen((event) {
+      if (event != RawSocketEvent.read) return;
+      final dg = _sock!.receive();
+      if (dg == null) return;
+      if (_localAddrs.contains(dg.address.address)) return;
+      final text = utf8.decode(dg.data, allowMalformed: true);
+      if (!text.startsWith('$kLanPushMagic\n')) return;
+      try {
+        final map = jsonDecode(text.substring(kLanPushMagic.length + 1));
+        if (map is Map) {
+          onPayload(map.cast<String, dynamic>());
+        }
+      } catch (_) {}
+    });
+  }
+
+  void stop() {
+    _sub?.cancel();
+    _sub = null;
+    _sock?.close();
+    _sock = null;
+  }
+
+  Future<void> _cacheLocalAddrs() async {
+    try {
+      final ifs = await NetworkInterface.list(
+        includeLoopback: false, type: InternetAddressType.IPv4,
+      );
+      for (final ni in ifs) {
+        for (final a in ni.addresses) {
+          _localAddrs.add(a.address);
+        }
+      }
+    } catch (_) {}
   }
 }
