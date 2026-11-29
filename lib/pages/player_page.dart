@@ -126,7 +126,7 @@ class _PlayerPageState extends State<PlayerPage> {
                       icon: const Icon(Icons.close),
                       onPressed: () => Navigator.pop(ctx)),
                 ]),
-                const Text('默认 1.00× / 0dp 即原样；调完即时生效并保存。',
+                const Text('1.00× = 你的默认基线（已固化为软件默认）；调完即时生效并保存。',
                     style: TextStyle(fontSize: 12, color: Colors.grey)),
                 const SizedBox(height: 6),
                 _groupTitle('封面'),
@@ -146,12 +146,12 @@ class _PlayerPageState extends State<PlayerPage> {
                   ),
                 ),
                 _layoutSlider('封面大小', s.playerCoverScale, 0.5, 2.0,
-                    s.setPlayerCoverScale, ctx),
+                    s.setPlayerCoverScale, ctx, def: AppSettings.defaultCoverScale),
                 _groupTitle('歌词'),
                 _layoutSlider('歌词字号', s.playerLyricFontScale, 0.2, 4.0,
-                    s.setPlayerLyricFontScale, ctx),
+                    s.setPlayerLyricFontScale, ctx, def: AppSettings.defaultLyricFontScale),
                 _layoutSlider('歌词行距', s.playerLyricLineScale, 0.5, 2.0,
-                    s.setPlayerLyricLineScale, ctx),
+                    s.setPlayerLyricLineScale, ctx, def: AppSettings.defaultLyricLineScale),
                 _advSlider('歌词左右边距', 'lyricMargin', ctx, s),
                 _groupTitle('歌名 / 歌手'),
                 _advSlider('歌名字号', 'titleFont', ctx, s),
@@ -163,7 +163,7 @@ class _PlayerPageState extends State<PlayerPage> {
                 _advSlider('侧栏图标间距(首页↔歌名)', 'cornerGap', ctx, s),
                 _groupTitle('控制栏'),
                 _layoutSlider('控件间距', s.playerControlGapScale, 0.5, 3.0,
-                    s.setPlayerControlGapScale, ctx),
+                    s.setPlayerControlGapScale, ctx, def: AppSettings.defaultControlGapScale),
                 _advSlider('控制栏图标大小', 'controlIcon', ctx, s),
                 _advSlider('进度条区上下间距', 'seekGap', ctx, s),
                 _groupTitle('播放列表'),
@@ -171,15 +171,15 @@ class _PlayerPageState extends State<PlayerPage> {
                 _advSlider('播放列表歌手字号', 'queueArtistFont', ctx, s),
                 _groupTitle('整体'),
                 _layoutSlider('左右边距', s.playerMarginScale, 0.0, 3.0,
-                    s.setPlayerMarginScale, ctx),
+                    s.setPlayerMarginScale, ctx, def: AppSettings.defaultMarginScale),
                 _layoutSlider('竖屏距顶', s.playerTopPad, -40.0, 120.0,
-                    s.setPlayerTopPad, ctx, unit: 'dp'),
+                    s.setPlayerTopPad, ctx, unit: 'dp', def: AppSettings.defaultTopPad),
                 _layoutSlider('竖屏距底', s.playerBottomPad, -40.0, 120.0,
-                    s.setPlayerBottomPad, ctx, unit: 'dp'),
+                    s.setPlayerBottomPad, ctx, unit: 'dp', def: AppSettings.defaultBottomPad),
                 _layoutSlider('横屏距顶', s.playerTopPadLand, -40.0, 120.0,
-                    s.setPlayerTopPadLand, ctx, unit: 'dp'),
+                    s.setPlayerTopPadLand, ctx, unit: 'dp', def: AppSettings.defaultTopPadLand),
                 _layoutSlider('横屏距底', s.playerBottomPadLand, -40.0, 120.0,
-                    s.setPlayerBottomPadLand, ctx, unit: 'dp'),
+                    s.setPlayerBottomPadLand, ctx, unit: 'dp', def: AppSettings.defaultBottomPadLand),
                 if (MediaQuery.sizeOf(ctx).width >
                     MediaQuery.sizeOf(ctx).height) ...[
                   _groupTitle('横屏 x 列宽（封面列+歌词列=100%）'),
@@ -262,12 +262,13 @@ class _PlayerPageState extends State<PlayerPage> {
   Widget _layoutSlider(
       String label, double value, double min, double max,
       Future<void> Function(double) setter, BuildContext ctx,
-      {String unit = '×'}) {
+      {String unit = '×', double def = 1.0}) {
+    final rel = def == 0 ? value : value / def;
     final shown = unit == 'dp'
-        ? '${value.toStringAsFixed(0)} dp'
+        ? '${rel.toStringAsFixed(2)}× (${value.toStringAsFixed(0)} dp)'
         : unit == '%'
             ? '${(value * 100).toStringAsFixed(0)}%'
-            : '${value.toStringAsFixed(2)}×';
+            : '${rel.toStringAsFixed(2)}×';
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: Column(
@@ -293,16 +294,18 @@ class _PlayerPageState extends State<PlayerPage> {
     );
   }
 
-  /// 高级细分滑块：值来自 settings.playerAdv(key)，默认 1.00× 原样。
+  /// 高级细分滑块：值来自 settings.playerAdv(key)，显示相对基线（默认 1.00×）。
   Widget _advSlider(String label, String key, BuildContext ctx, AppSettings s) {
     final value = s.playerAdv(key);
+    final def = s.playerAdvDefault(key);
+    final rel = def == 0 ? value : value / def;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 2),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
           Text(label, style: const TextStyle(fontSize: 13)),
           const Spacer(),
-          Text('${value.toStringAsFixed(2)}×',
+          Text('${rel.toStringAsFixed(2)}×',
               style: TextStyle(fontSize: 12, color: Theme.of(ctx).colorScheme.primary)),
         ]),
         TvSlider(
@@ -316,16 +319,18 @@ class _PlayerPageState extends State<PlayerPage> {
     );
   }
 
-  /// 区域占比滑块：显示百分比（5 区总和恒为 100%），拖大某区其余按比例缩小。
+  /// 区域占比滑块：显示相对基线倍率 + 百分比（5 区总和恒为 100%），拖大某区其余按比例缩小。
   Widget _areaSlider(String label, String key, BuildContext ctx, AppSettings s) {
     final value = s.playerAreaPct(key);
+    final defPct = s.playerAreaDefaultPct(key);
+    final rel = defPct == 0 ? 1.0 : value / defPct;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 2),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
           Text(label, style: const TextStyle(fontSize: 13)),
           const Spacer(),
-          Text('${value.toStringAsFixed(0)}%',
+          Text('${rel.toStringAsFixed(2)}× (${value.toStringAsFixed(0)}%)',
               style: TextStyle(fontSize: 12, color: Theme.of(ctx).colorScheme.primary)),
         ]),
         TvSlider(
@@ -346,17 +351,19 @@ class _PlayerPageState extends State<PlayerPage> {
             style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
       );
 
-  /// 横屏双轴分组滑块：组内总和恒 100%，此消彼长（x 轴/ y 轴各一组）。
+  /// 横屏双轴分组滑块：组内总和恒 100%，此消彼长（x 轴/ y 轴各一组）；显示相对基线倍率+百分比。
   Widget _groupSlider(String label, List<String> keys, String key,
       BuildContext ctx, AppSettings s) {
     final value = s.groupPct(keys, key);
+    final defPct = s.groupDefaultPct(keys, key);
+    final rel = defPct == 0 ? 1.0 : value / defPct;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 2),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
           Text(label, style: const TextStyle(fontSize: 13)),
           const Spacer(),
-          Text('${value.toStringAsFixed(0)}%',
+          Text('${rel.toStringAsFixed(2)}× (${value.toStringAsFixed(0)}%)',
               style: TextStyle(fontSize: 12, color: Theme.of(ctx).colorScheme.primary)),
         ]),
         TvSlider(

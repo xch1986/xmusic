@@ -122,8 +122,8 @@ class AppSettings extends ChangeNotifier {
   String webdavPass = '';
   String webdavPath = '';
   String webdavName = '';
-  double _lyricScalePortrait = 1.0;
-  double _lyricScaleLandscape = 1.0;
+  double _lyricScalePortrait = defaultLyricScalePortrait;
+  double _lyricScaleLandscape = defaultLyricScaleLandscape;
   int _bgColor = 0;
   bool _coverColorBg = true;
   int _lyricActive = lyricActiveDefault;
@@ -144,8 +144,8 @@ class AppSettings extends ChangeNotifier {
   int _sleepMinutes = 30;
   bool _sleepFade = true;
   /// 车机横屏底部避让高度（dp）：迪友桌面自绘导航条不进入 WindowInsets，
-  /// 需要在设置里按实机调整，默认 48dp。
-  double _carBottomInset = 48.0;
+  /// 需要在设置里按实机调整，默认 64dp（固化基线）。
+  double _carBottomInset = defaultCarBottomInset;
   double get carBottomInset => _carBottomInset;
   static const double minCarBottomInset = 0.0;
   static const double maxCarBottomInset = 120.0;
@@ -155,8 +155,8 @@ class AppSettings extends ChangeNotifier {
     notifyListeners();
   }
   /// 车机横屏顶部避让（dp）：迪友桌面顶部状态条是自绘悬浮层，不进 WindowInsets。
-  /// 默认 0 = 顶部不留白；若顶部内容被状态条盖住，在设置里按实机调大。
-  double _carTopInset = 0.0;
+  /// 默认 30dp（固化基线）；若顶部内容被状态条盖住，在设置里按实机调大。
+  double _carTopInset = defaultCarTopInset;
   double get carTopInset => _carTopInset;
   static const double minCarTopInset = 0.0;
   static const double maxCarTopInset = 120.0;
@@ -177,31 +177,48 @@ class AppSettings extends ChangeNotifier {
     await _prefs.setBool(_kTvMode, v);
     notifyListeners();
   }
-  // ---- 播放页布局参数（全部中性默认，保证零回归） ----
+  // ---- v0.4.433 固化基线（用户导出值 = 软件默认，滑块 1.00× = 此值） ----
+  static const double defaultCoverScale = 1.2;
+  static const double defaultLyricFontScale = 0.9119999999999999;
+  static const double defaultLyricLineScale = 0.9017741935483872;
+  static const double defaultControlGapScale = 1.8704301075268819;
+  static const double defaultMarginScale = 0.33;
+  static const double defaultTopPad = 32.0;
+  static const double defaultBottomPad = 27.251612903225805;
+  static const double defaultTopPadLand = 1.7720430107526883;
+  static const double defaultBottomPadLand = 81.60000000000001;
+  static const double defaultLyricScalePortrait = 1.1;
+  static const double defaultLyricScaleLandscape = 1.2999999999999994;
+  static const double defaultHomeCardScale = 0.9;
+  static const double defaultHomeTitleFont = 0.7;
+  static const double defaultCarBottomInset = 64.0;
+  static const double defaultCarTopInset = 30.0;
+  static const String defaultCoverStyle = 'iphone';
+  // ---- 播放页布局参数 ----
   static const double minPlayerScale = 0.5;
   static const double maxPlayerScale = 2.0;
   /// [xmusic] 歌词字号独立范围：放宽 0.2~4.0x（原 0.5~2.0 限制解除）。
   static const double minLyricFontScale = 0.2;
   static const double maxLyricFontScale = 4.0;
-  double _playerCoverScale = 1.0;
+  double _playerCoverScale = defaultCoverScale;
   double get playerCoverScale => _playerCoverScale;
-  double _playerLyricFontScale = 1.0;
+  double _playerLyricFontScale = defaultLyricFontScale;
   double get playerLyricFontScale => _playerLyricFontScale;
-  double _playerLyricLineScale = 1.0;
+  double _playerLyricLineScale = defaultLyricLineScale;
   double get playerLyricLineScale => _playerLyricLineScale;
-  double _playerControlGapScale = 1.0;
+  double _playerControlGapScale = defaultControlGapScale;
   double get playerControlGapScale => _playerControlGapScale;
   double _playerIconScale = 1.0;
   double get playerIconScale => _playerIconScale;
-  double _playerMarginScale = 1.0;
+  double _playerMarginScale = defaultMarginScale;
   double get playerMarginScale => _playerMarginScale;
-  double _playerTopPad = 0.0;
+  double _playerTopPad = defaultTopPad;
   double get playerTopPad => _playerTopPad;
-  double _playerBottomPad = 0.0;
+  double _playerBottomPad = defaultBottomPad;
   double get playerBottomPad => _playerBottomPad;
-  double _playerTopPadLand = 0.0;
+  double _playerTopPadLand = defaultTopPadLand;
   double get playerTopPadLand => _playerTopPadLand;
-  double _playerBottomPadLand = 0.0;
+  double _playerBottomPadLand = defaultBottomPadLand;
   double get playerBottomPadLand => _playerBottomPadLand;
   Future<void> setPlayerCoverScale(double v) async {
     _playerCoverScale = v.clamp(minPlayerScale, maxPlayerScale);
@@ -253,9 +270,25 @@ class AppSettings extends ChangeNotifier {
     await _prefs.setDouble(_kPlayerBottomPadLand, _playerBottomPadLand);
     notifyListeners();
   }
-  // ---- 播放页高级细分参数：统一 Map 存储（默认 1.0 = 原样） ----
+  // ---- 播放页高级细分参数：统一 Map 存储（默认 = 固化基线） ----
   final Map<String, double> _playerAdv = {};
-  double playerAdv(String key) => _playerAdv[key] ?? 1.0;
+  /// adv 基线默认值（v0.4.433 固化用户导出值）：滑块显示 value/基线，1.00x 即此值。
+  static const Map<String, double> playerAdvDefaults = {
+    'titleFont': 1.0043548387096775,
+    'artistFont': 1.0759354838709678,
+    'titleGap': 1.002,
+    'cornerIcon': 0.948,
+    'cornerGap': 0.7353870967741936,
+    'controlIcon': 1.066935483870968,
+    'sideIcon': 0.7830000000000001,
+    'sideGap': 2.0250000000000004,
+    'lyricMargin': 0.5612903225806453,
+    'seekGap': 0.43200000000000005,
+    'queueTitleFont': 0.624,
+    'queueArtistFont': 0.7636451612903226,
+  };
+  double playerAdvDefault(String key) => playerAdvDefaults[key] ?? 1.0;
+  double playerAdv(String key) => _playerAdv[key] ?? playerAdvDefault(key);
   Future<void> setPlayerAdv(String key, double v) async {
     final val = v.clamp(0.3, 3.0);
     _playerAdv[key] = val;
@@ -264,12 +297,19 @@ class AppSettings extends ChangeNotifier {
   }
   // ---- 区域占比 Map（权重，归一化后 5 区总和恒为 100%，此消彼长） ----
   final Map<String, double> _playerArea = {};
-  // 各键默认权重（未存档时生效）：横屏 y 轴默认 路径10%/中部62%/底部28%，
-  // 其余键默认 1.0。权重仅在归一化时有意义（组内总和恒 100%）。
+  // 各键默认权重（未存档时生效）：v0.4.433 固化用户导出基线。
+  // 权重仅在归一化时有意义（组内总和恒 100%）。
   static const Map<String, double> _playerAreaDefaults = {
-    'landYPath': 0.25,
-    'landYMid': 1.55,
-    'landYBottom': 0.70,
+    'pathArea': 0.7013036278789703,
+    'coverArea': 1.0531937908988676,
+    'lyricArea': 1.840054794520548,
+    'titleArea': 1.404,
+    'controlArea': 2.0227397260273974,
+    'landXCover': 0.744279442311104,
+    'landXLyric': 0.846390168970814,
+    'landYPath': 0.36861664943932426,
+    'landYMid': 1.5990588670399484,
+    'landYBottom': 0.9017384165269535,
   };
   static double _areaDefault(String key) => _playerAreaDefaults[key] ?? 1.0;
   double playerAreaRaw(String key) => _playerArea[key] ?? _areaDefault(key);
@@ -285,6 +325,24 @@ class AppSettings extends ChangeNotifier {
       playerAreaRaw(key) / _playerAreaTotal * playerAreaKeys.length;
   /// 该区百分比（5 区之和恒为 100%）。
   double playerAreaPct(String key) => playerAreaRaw(key) / _playerAreaTotal * 100.0;
+  /// 该区默认百分比（基线权重归一化），滑块 1.00x 基线用。
+  double playerAreaDefaultPct(String key) {
+    double t = 0;
+    for (final k in playerAreaKeys) {
+      t += _areaDefault(k);
+    }
+    if (t <= 0) t = playerAreaKeys.length.toDouble();
+    return _areaDefault(key) / t * 100.0;
+  }
+  /// 分组内默认百分比（基线权重归一化），滑块 1.00x 基线用。
+  double groupDefaultPct(List<String> keys, String key) {
+    double t = 0;
+    for (final k in keys) {
+      t += _areaDefault(k);
+    }
+    if (t <= 0) t = keys.length.toDouble();
+    return _areaDefault(key) / t * 100.0;
+  }
   /// 设置某区占比百分比（2%~80%）：其余区按当前权重比例自动缩小（此消彼长）。
   Future<void> setPlayerAreaPct(String key, double pct) async {
     final p = (pct / 100.0).clamp(0.02, 0.80);
@@ -344,7 +402,7 @@ class AppSettings extends ChangeNotifier {
     notifyListeners();
   }
   // ---- 封面样式：classic 经典 / vinyl 唱片 / iphone ----
-  String _coverStyle = 'classic';
+  String _coverStyle = defaultCoverStyle;
   String get coverStyle => _coverStyle;
   Future<void> setCoverStyle(String v) async {
     _coverStyle = v;
@@ -353,8 +411,8 @@ class AppSettings extends ChangeNotifier {
   }
 
   // ---- 首页 UI：卡片图片大小 / 标题字号 ----
-  double _homeCardScale = 1.0;
-  double _homeTitleFont = 1.0;
+  double _homeCardScale = defaultHomeCardScale;
+  double _homeTitleFont = defaultHomeTitleFont;
   double get homeCardScale => _homeCardScale;
   double get homeTitleFont => _homeTitleFont;
   Future<void> setHomeCardScale(double v) async {
@@ -371,12 +429,12 @@ class AppSettings extends ChangeNotifier {
 
   /// 播放页布局是否仍全部为中性默认（用于面板显示"恢复默认"状态）。
   bool get playerLayoutIsDefault =>
-      _playerCoverScale == 1.0 && _playerLyricFontScale == 1.0 &&
-      _playerLyricLineScale == 1.0 && _playerControlGapScale == 1.0 &&
-      _playerIconScale == 1.0 && _playerMarginScale == 1.0 &&
-      _playerTopPad == 0.0 && _playerBottomPad == 0.0 &&
-      _playerTopPadLand == 0.0 && _playerBottomPadLand == 0.0 &&
-      playerAdvKeys.every((k) => playerAdv(k) == 1.0) &&
+      _playerCoverScale == defaultCoverScale && _playerLyricFontScale == defaultLyricFontScale &&
+      _playerLyricLineScale == defaultLyricLineScale && _playerControlGapScale == defaultControlGapScale &&
+      _playerMarginScale == defaultMarginScale &&
+      _playerTopPad == defaultTopPad && _playerBottomPad == defaultBottomPad &&
+      _playerTopPadLand == defaultTopPadLand && _playerBottomPadLand == defaultBottomPadLand &&
+      playerAdvKeys.every((k) => playerAdv(k) == playerAdvDefault(k)) &&
       playerAllAreaKeys.every((k) => playerAreaRaw(k) == _areaDefault(k));
 
   /// 导出全部用户可调设置为 JSON（用于把当前调好的值设为软件默认值）。
@@ -415,11 +473,11 @@ class AppSettings extends ChangeNotifier {
   }
 
   Future<void> resetPlayerLayout() async {
-    _playerCoverScale = 1.0; _playerLyricFontScale = 1.0;
-    _playerLyricLineScale = 1.0; _playerControlGapScale = 1.0;
-    _playerIconScale = 1.0; _playerMarginScale = 1.0;
-    _playerTopPad = 0.0; _playerBottomPad = 0.0;
-    _playerTopPadLand = 0.0; _playerBottomPadLand = 0.0;
+    _playerCoverScale = defaultCoverScale; _playerLyricFontScale = defaultLyricFontScale;
+    _playerLyricLineScale = defaultLyricLineScale; _playerControlGapScale = defaultControlGapScale;
+    _playerIconScale = 1.0; _playerMarginScale = defaultMarginScale;
+    _playerTopPad = defaultTopPad; _playerBottomPad = defaultBottomPad;
+    _playerTopPadLand = defaultTopPadLand; _playerBottomPadLand = defaultBottomPadLand;
     await _prefs.remove(_kPlayerCoverScale);
     await _prefs.remove(_kPlayerLyricFontScale);
     await _prefs.remove(_kPlayerLyricLineScale);
@@ -521,8 +579,8 @@ class AppSettings extends ChangeNotifier {
     webdavPass = _prefs.getString(_kDavPass) ?? '';
     webdavPath = _prefs.getString(_kDavPath) ?? '';
     webdavName = _prefs.getString(_kDavName) ?? '';
-    _lyricScalePortrait = (_prefs.getDouble(_kScaleP) ?? _prefs.getDouble(_kScale) ?? 1.0).clamp(minScale, maxScale);
-    _lyricScaleLandscape = (_prefs.getDouble(_kScaleL) ?? _lyricScalePortrait).clamp(minScale, maxScale);
+    _lyricScalePortrait = (_prefs.getDouble(_kScaleP) ?? _prefs.getDouble(_kScale) ?? defaultLyricScalePortrait).clamp(minScale, maxScale);
+    _lyricScaleLandscape = (_prefs.getDouble(_kScaleL) ?? defaultLyricScaleLandscape).clamp(minScale, maxScale);
     _themeMode = AppThemeMode.values[_prefs.getInt(_kTheme) ?? 0];
     _bgColor = _prefs.getInt(_kBgColor) ?? 0;
     _coverColorBg = true; // 用户明确要求封面透出，忽略旧 prefs 的 false
@@ -538,23 +596,23 @@ class AppSettings extends ChangeNotifier {
     _sleepEnabled = _prefs.getBool(_kSleepEnabled) ?? false;
     _sleepMinutes = (_prefs.getInt(_kSleepMinutes) ?? 30).clamp(10, 90);
     _sleepFade = _prefs.getBool(_kSleepFade) ?? true;
-    _carBottomInset = (_prefs.getDouble(_kCarBottomInset) ?? 48.0)
+    _carBottomInset = (_prefs.getDouble(_kCarBottomInset) ?? defaultCarBottomInset)
         .clamp(minCarBottomInset, maxCarBottomInset);
     _listTextScale = (_prefs.getDouble(_kListTextScale) ?? 1.0)
         .clamp(minListTextScale, maxListTextScale);
-    _carTopInset = (_prefs.getDouble(_kCarTopInset) ?? 0.0)
+    _carTopInset = (_prefs.getDouble(_kCarTopInset) ?? defaultCarTopInset)
         .clamp(minCarTopInset, maxCarTopInset);
     _tvMode = _prefs.getBool(_kTvMode) ?? false;
-    _playerCoverScale = (_prefs.getDouble(_kPlayerCoverScale) ?? 1.0).clamp(minPlayerScale, maxPlayerScale);
-    _playerLyricFontScale = (_prefs.getDouble(_kPlayerLyricFontScale) ?? 1.0).clamp(minLyricFontScale, maxLyricFontScale);
-    _playerLyricLineScale = (_prefs.getDouble(_kPlayerLyricLineScale) ?? 1.0).clamp(minPlayerScale, maxPlayerScale);
-    _playerControlGapScale = (_prefs.getDouble(_kPlayerControlGapScale) ?? 1.0).clamp(0.5, 3.0);
+    _playerCoverScale = (_prefs.getDouble(_kPlayerCoverScale) ?? defaultCoverScale).clamp(minPlayerScale, maxPlayerScale);
+    _playerLyricFontScale = (_prefs.getDouble(_kPlayerLyricFontScale) ?? defaultLyricFontScale).clamp(minLyricFontScale, maxLyricFontScale);
+    _playerLyricLineScale = (_prefs.getDouble(_kPlayerLyricLineScale) ?? defaultLyricLineScale).clamp(minPlayerScale, maxPlayerScale);
+    _playerControlGapScale = (_prefs.getDouble(_kPlayerControlGapScale) ?? defaultControlGapScale).clamp(0.5, 3.0);
     _playerIconScale = (_prefs.getDouble(_kPlayerIconScale) ?? 1.0).clamp(0.5, 2.0);
-    _playerMarginScale = (_prefs.getDouble(_kPlayerMarginScale) ?? 1.0).clamp(0.0, 3.0);
-    _playerTopPad = (_prefs.getDouble(_kPlayerTopPad) ?? 0.0).clamp(-40.0, 120.0);
-    _playerBottomPad = (_prefs.getDouble(_kPlayerBottomPad) ?? 0.0).clamp(-40.0, 120.0);
-    _playerTopPadLand = (_prefs.getDouble(_kPlayerTopPadLand) ?? 0.0).clamp(-40.0, 120.0);
-    _playerBottomPadLand = (_prefs.getDouble(_kPlayerBottomPadLand) ?? 0.0).clamp(-40.0, 120.0);
+    _playerMarginScale = (_prefs.getDouble(_kPlayerMarginScale) ?? defaultMarginScale).clamp(0.0, 3.0);
+    _playerTopPad = (_prefs.getDouble(_kPlayerTopPad) ?? defaultTopPad).clamp(-40.0, 120.0);
+    _playerBottomPad = (_prefs.getDouble(_kPlayerBottomPad) ?? defaultBottomPad).clamp(-40.0, 120.0);
+    _playerTopPadLand = (_prefs.getDouble(_kPlayerTopPadLand) ?? defaultTopPadLand).clamp(-40.0, 120.0);
+    _playerBottomPadLand = (_prefs.getDouble(_kPlayerBottomPadLand) ?? defaultBottomPadLand).clamp(-40.0, 120.0);
     for (final k in playerAdvKeys) {
       final v = _prefs.getDouble(_kPlayerAdvPrefix + k);
       if (v != null) _playerAdv[k] = v.clamp(0.3, 3.0);
@@ -581,9 +639,9 @@ class AppSettings extends ChangeNotifier {
     while (_eqCustomGains.length < 5) {
       _eqCustomGains.add(0.0);
     }
-    _coverStyle = _prefs.getString(_kCoverStyle) ?? 'classic';
-    _homeCardScale = _prefs.getDouble('home_card_scale') ?? 1.0;
-    _homeTitleFont = _prefs.getDouble('home_title_font') ?? 1.0;
+    _coverStyle = _prefs.getString(_kCoverStyle) ?? defaultCoverStyle;
+    _homeCardScale = _prefs.getDouble('home_card_scale') ?? defaultHomeCardScale;
+    _homeTitleFont = _prefs.getDouble('home_title_font') ?? defaultHomeTitleFont;
     unawaited(_applyEq());
     unawaited(syncBlacklistPull()); // 启动时从 NAS 拉取合并黑名单
     downloadPath = _prefs.getString(_kDownloadPath) ?? '';

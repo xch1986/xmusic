@@ -586,7 +586,7 @@ class SettingsPage extends StatelessWidget {
 
             title: const Text('车机顶部避让'),
 
-            subtitle: Text('当前 ${settings.carTopInset.round()} dp · 默认 0 不留白；若顶部内容被迪友状态条盖住再调大'),
+            subtitle: Text('当前 ${settings.carTopInset.round()} dp · 默认 30dp（固化基线）；若顶部内容被迪友状态条盖住再调大'),
 
           ),
 
