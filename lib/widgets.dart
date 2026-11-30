@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'subsonic.dart';
+import 'settings.dart';
 
 /// 车机屏判定：横屏且最短边 >= 480dp（比亚迪等车机横屏大屏）。
 /// 车机上文字等比放大，避免"手机上正常、车机上显小"。
@@ -1019,68 +1020,45 @@ class WebConfigServer {
   }
 
   String _buildHtml() {
-    return ''
-    '<!DOCTYPE html>
-<html lang="zh">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>xmusic \u914d\u7f6e</title>
-<style>
-*{box-sizing:border-box;margin:0;padding:0}
-body{font-family:-apple-system,sans-serif;background:#1a1a2e;color:#eee;padding:16px;max-width:600px;margin:0 auto}
-h1{font-size:20px;text-align:center;margin:16px 0;color:#e94560}
-h2{font-size:16px;margin:20px 0 10px;padding-bottom:6px;border-bottom:1px solid #333}
-label{display:block;margin:12px 0 4px;font-size:14px;color:#aaa}
-input{width:100%;padding:10px 12px;border:1px solid #444;border-radius:8px;background:#16213e;color:#eee;font-size:15px}
-input:focus{outline:none;border-color:#e94560}
-button{width:100%;padding:14px;margin:24px 0 8px;border:none;border-radius:10px;background:#e94560;color:#fff;font-size:17px;font-weight:700;cursor:pointer}
-button:active{opacity:.8}
-.note{font-size:12px;color:#666;text-align:center;margin-top:12px}
-</style>
-</head>
-<body>
-<h1>\ud83c\udfb5 xmusic \u8bbe\u5907\u914d\u7f6e</h1>
-
-<h2>Navidrome \u670d\u52a1\u5668</h2>
-<label>\u670d\u52a1\u5668\u5730\u5740</label>
-<input id="sub_url" placeholder="http://192.168.1.100:4533">
-<label>\u7528\u6237\u540d</label>
-<input id="sub_user" placeholder="\u7528\u6237\u540d">
-<label>\u5bc6\u7801</label>
-<input id="sub_pass" type="password" placeholder="\u5bc6\u7801">
-
-<h2>NAS / WebDAV</h2>
-<label>\u5730\u5740</label>
-<input id="dav_url" placeholder="http://192.168.1.100:5005">
-<label>\u7528\u6237\u540d</label>
-<input id="dav_user" placeholder="\u7528\u6237\u540d">
-<label>\u5bc6\u7801</label>
-<input id="dav_pass" type="password" placeholder="\u5bc6\u7801">
-<label>\u8def\u5f84</label>
-<input id="dav_path" placeholder="/music">
-<label>\u663e\u793a\u540d\u79f0</label>
-<input id="dav_name" placeholder="\u6211\u7684NAS">
-
-<button onclick="submit()">\u63d0\u4ea4\u914d\u7f6e</button>
-<p class="note">\u63d0\u4ea4\u540e\u914d\u7f6e\u5c06\u76f4\u63a5\u5199\u5165\u8bbe\u5907\uff0c\u65e0\u9700\u5728\u8f66\u673a\u4e0a\u64cd\u4f5c</p>
-
-<script>
-function submit(){
-  const v=id=>document.getElementById(id).value.trim();
-  const data={
-    subsonic:{url:v('sub_url'),user:v('sub_user'),pass:document.getElementById('sub_pass').value},
-    webdav:{url:v('dav_url'),user:v('dav_user'),pass:document.getElementById('dav_pass').value,path:v('dav_path'),name:v('dav_name')}
-  };
-  if(!data.subsonic.url && !data.webdav.url){alert('\u8bf7\u81f3\u5c11\u586b\u5199\u4e00\u9879');return;}
-  fetch('/config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})
-    .then(r=>r.text()).then(html=>{document.open();document.write(html);document.close();})
-    .catch(e=>alert('\u63d0\u4ea4\u5931\u8d25: '+e));
-}
-</script>
-</body>
-</html>
-    '';
+    return '<!DOCTYPE html>'
+      '<html lang="zh">'
+      '<head><meta charset="UTF-8">'
+      '<meta name="viewport" content="width=device-width, initial-scale=1.0">'
+      '<title>xmusic \u914d\u7f6e</title>'
+      '<style>'
+      '*{box-sizing:border-box;margin:0;padding:0}'
+      'body{font-family:sans-serif;background:#1a1a2e;color:#eee;padding:16px;max-width:600px;margin:0 auto}'
+      'h1{font-size:20px;text-align:center;margin:16px 0;color:#e94560}'
+      'h2{font-size:16px;margin:20px 0 10px;padding-bottom:6px;border-bottom:1px solid #333}'
+      'label{display:block;margin:12px 0 4px;font-size:14px;color:#aaa}'
+      'input{width:100%;padding:10px 12px;border:1px solid #444;border-radius:8px;background:#16213e;color:#eee;font-size:15px}'
+      'input:focus{outline:none;border-color:#e94560}'
+      'button{width:100%;padding:14px;margin:24px 0 8px;border:none;border-radius:10px;background:#e94560;color:#fff;font-size:17px;font-weight:700;cursor:pointer}'
+      '.note{font-size:12px;color:#666;text-align:center;margin-top:12px}'
+      '</style></head><body>'
+      '<h1>\ud83c\udfb5 xmusic \u8bbe\u5907\u914d\u7f6e</h1>'
+      '<h2>Navidrome \u670d\u52a1\u5668</h2>'
+      '<label>\u670d\u52a1\u5668\u5730\u5740</label><input id="sub_url" placeholder="http://192.168.1.100:4533">'
+      '<label>\u7528\u6237\u540d</label><input id="sub_user">'
+      '<label>\u5bc6\u7801</label><input id="sub_pass" type="password">'
+      '<h2>NAS / WebDAV</h2>'
+      '<label>\u5730\u5740</label><input id="dav_url" placeholder="http://192.168.1.100:5005">'
+      '<label>\u7528\u6237\u540d</label><input id="dav_user">'
+      '<label>\u5bc6\u7801</label><input id="dav_pass" type="password">'
+      '<label>\u8def\u5f84</label><input id="dav_path" placeholder="/music">'
+      '<label>\u663e\u793a\u540d\u79f0</label><input id="dav_name">'
+      '<button onclick="submit()">\u63d0\u4ea4\u914d\u7f6e</button>'
+      '<p class="note">\u63d0\u4ea4\u540e\u76f4\u63a5\u5199\u5165\u8bbe\u5907</p>'
+      '<script>'
+      'function submit(){'
+      'var v=function(id){return document.getElementById(id).value.trim()};'
+      'var d={subsonic:{url:v("sub_url"),user:v("sub_user"),pass:document.getElementById("sub_pass").value},'
+      'webdav:{url:v("dav_url"),user:v("dav_user"),pass:document.getElementById("dav_pass").value,path:v("dav_path"),name:v("dav_name")}};'
+      'if(!d.subsonic.url && !d.webdav.url){alert("\u8bf7\u81f3\u5c11\u586b\u5199\u4e00\u9879");return;}'
+      'fetch("/config",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(d)})'
+      '.then(function(r){return r.text()}).then(function(h){document.open();document.write(h);document.close()})'
+      '.catch(function(e){alert("\u63d0\u4ea4\u5931\u8d25: "+e)})}'
+      '</script></body></html>';
   }
 
   Future<String> _getLocalIp() async {
