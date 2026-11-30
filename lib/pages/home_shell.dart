@@ -612,11 +612,11 @@ class _HomeShellState extends State<HomeShell> {
 
                   coverBg ? Colors.transparent : cs.surfaceContainer,
 
-              height: (isCarScreen ? (isLandscape ? 64 : 84) : (isLandscape ? 56 : 64)) * widget.settings.navBarHeightScale,
+              height: (isCarScreen ? (isLandscape ? 64 : 84) : (isLandscape ? 56 : 64)),
 
               iconTheme: WidgetStateProperty.resolveWith((states) =>
 
-                  IconThemeData(size: (isCarScreen ? 34 : 24) * widget.settings.navBarTextScale)),
+                  IconThemeData(size: (isCarScreen ? 34 : 24))),
 
             ),
 
@@ -628,7 +628,7 @@ class _HomeShellState extends State<HomeShell> {
 
             labelTextStyle: WidgetStateProperty.resolveWith((states) => TextStyle(
 
-              fontSize: (isCarScreen ? 17 : 12) * widget.settings.navBarTextScale,
+              fontSize: (isCarScreen ? 17 : 12),
 
               fontWeight: states.contains(WidgetState.selected)
 

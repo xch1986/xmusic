@@ -582,7 +582,7 @@ class SettingsPage extends StatelessWidget {
 
             leading: const Icon(Icons.height_rounded),
 
-            title: const Text('底部导航栏高度'),
+            title: const Text('全局播放控制栏高度'),
 
             subtitle: Text('${(settings.navBarHeightScale * 100).round()}%'),
 
@@ -611,7 +611,7 @@ class SettingsPage extends StatelessWidget {
 
             leading: const Icon(Icons.text_fields_rounded),
 
-            title: const Text('底部导航栏文字'),
+            title: const Text('全局播放控制栏文字'),
 
             subtitle: Text('${(settings.navBarTextScale * 100).round()}%'),
 
@@ -636,13 +636,13 @@ class SettingsPage extends StatelessWidget {
             ),
 
           ),
-          // ===== 车机顶部避让 =====
+          // ===== 顶部避让 =====
 
           ListTile(
 
             leading: const Icon(Icons.vertical_align_top),
 
-            title: const Text('车机顶部避让'),
+            title: const Text('顶部避让'),
 
             subtitle: Text('当前 ${settings.carTopInset.round()} dp · 默认 30dp（固化基线）；若顶部内容被迪友状态条盖住再调大'),
 
@@ -691,7 +691,7 @@ class SettingsPage extends StatelessWidget {
 
             leading: const Icon(Icons.vertical_align_bottom_rounded),
 
-            title: const Text('车机底部避让'),
+            title: const Text('底部避让'),
 
             subtitle: Text('当前 ${settings.carBottomInset.round()} dp · 用于避开迪友桌面底部导航条'),
 

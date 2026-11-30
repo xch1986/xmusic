@@ -384,7 +384,7 @@ class _HomePageState extends State<HomePage> {
         onRefresh: _reload,
         child: ListView(
           padding: EdgeInsets.only(
-            top: mq.viewPadding.top + (carLand ? 0 : kToolbarHeight) + 8,
+            top: mq.viewPadding.top + ((carLand || widget.settings.tvMode) ? 8 : widget.settings.carTopInset),
             bottom: 24,
           ),
           children: [
