@@ -32,6 +32,8 @@ class _HomePageState extends State<HomePage> {
   late Future<List<Map<String, dynamic>>> _qqRadios;
   int _qqCategoryId = 3152; // QQ歌单分类：3152流行/41摇滚/48民谣/45电子/42说唱/61古风/49纯音乐/46爵士/43R&B/47古典
   int _qqRadioGroupIdx = 0; // QQ电台分组下拉当前选中组索引
+  bool _userChangedRadio = false;
+  bool _userChangedCategory = false;
   static const List<Map<String, dynamic>> _qqCategories = [
     {'id': 3152, 'name': '流行'},
     {'id': 41, 'name': '摇滚'},
@@ -81,8 +83,8 @@ class _HomePageState extends State<HomePage> {
       final ridx = p.getInt('qq_radio_group_idx');
       if (!mounted) return;
       setState(() {
-        _qqCategoryId = cid ?? 3152;
-        _qqRadioGroupIdx = ridx ?? 0;
+        if (!_userChangedCategory) _qqCategoryId = cid ?? 3152;
+        if (!_userChangedRadio) _qqRadioGroupIdx = ridx ?? 0;
       });
       if (cid != null && cid != 3152) {
         _qqPlaylists = widget.controller.external.qqPlaylists(categoryId: cid);
@@ -91,12 +93,14 @@ class _HomePageState extends State<HomePage> {
   }
 
   void _saveCategory(int v) {
+    _userChangedCategory = true;
     SharedPreferences.getInstance()
         .then((p) => p.setInt('qq_category_id', v))
         .catchError((_) {});
   }
 
   void _saveRadioGroup(int v) {
+    _userChangedRadio = true;
     SharedPreferences.getInstance()
         .then((p) => p.setInt('qq_radio_group_idx', v))
         .catchError((_) {});

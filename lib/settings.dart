@@ -193,6 +193,8 @@ class AppSettings extends ChangeNotifier {
   static const double defaultHomeTitleFont = 0.7;
   static const double defaultCarBottomInset = 64.0;
   static const double defaultCarTopInset = 30.0;
+  static const double defaultNavBarHeightScale = 1.0;
+  static const double defaultNavBarTextScale = 1.0;
   static const String defaultCoverStyle = 'iphone';
   // ---- 播放页布局参数 ----
   static const double minPlayerScale = 0.5;
@@ -427,6 +429,23 @@ class AppSettings extends ChangeNotifier {
     notifyListeners();
   }
 
+  // ---- 底部导航栏缩放 ----
+  double _navBarHeightScale = defaultNavBarHeightScale;
+  double _navBarTextScale = defaultNavBarTextScale;
+  double get navBarHeightScale => _navBarHeightScale;
+  double get navBarTextScale => _navBarTextScale;
+  Future<void> setNavBarHeightScale(double v) async {
+    _navBarHeightScale = v.clamp(0.5, 2.0);
+    await _prefs.setDouble('nav_bar_height_scale', _navBarHeightScale);
+    notifyListeners();
+  }
+
+  Future<void> setNavBarTextScale(double v) async {
+    _navBarTextScale = v.clamp(0.5, 2.0);
+    await _prefs.setDouble('nav_bar_text_scale', _navBarTextScale);
+    notifyListeners();
+  }
+
   /// 播放页布局是否仍全部为中性默认（用于面板显示"恢复默认"状态）。
   bool get playerLayoutIsDefault =>
       _playerCoverScale == defaultCoverScale && _playerLyricFontScale == defaultLyricFontScale &&
@@ -642,6 +661,8 @@ class AppSettings extends ChangeNotifier {
     _coverStyle = _prefs.getString(_kCoverStyle) ?? defaultCoverStyle;
     _homeCardScale = _prefs.getDouble('home_card_scale') ?? defaultHomeCardScale;
     _homeTitleFont = _prefs.getDouble('home_title_font') ?? defaultHomeTitleFont;
+    _navBarHeightScale = _prefs.getDouble('nav_bar_height_scale') ?? defaultNavBarHeightScale;
+    _navBarTextScale = _prefs.getDouble('nav_bar_text_scale') ?? defaultNavBarTextScale;
     unawaited(_applyEq());
     unawaited(syncBlacklistPull()); // 启动时从 NAS 拉取合并黑名单
     downloadPath = _prefs.getString(_kDownloadPath) ?? '';

@@ -578,6 +578,64 @@ class SettingsPage extends StatelessWidget {
             ),
 
           ),
+          ListTile(
+
+            leading: const Icon(Icons.height_rounded),
+
+            title: const Text('底部导航栏高度'),
+
+            subtitle: Text('${(settings.navBarHeightScale * 100).round()}%'),
+
+            trailing: SizedBox(
+
+              width: 220,
+
+              child: _tvSlider(
+
+                value: settings.navBarHeightScale,
+
+                min: 0.5,
+
+                max: 2.0,
+
+                divisions: 15,
+
+                onChanged: (v) => settings.setNavBarHeightScale(v),
+
+              ),
+
+            ),
+
+          ),
+          ListTile(
+
+            leading: const Icon(Icons.text_fields_rounded),
+
+            title: const Text('底部导航栏文字'),
+
+            subtitle: Text('${(settings.navBarTextScale * 100).round()}%'),
+
+            trailing: SizedBox(
+
+              width: 220,
+
+              child: _tvSlider(
+
+                value: settings.navBarTextScale,
+
+                min: 0.5,
+
+                max: 2.0,
+
+                divisions: 15,
+
+                onChanged: (v) => settings.setNavBarTextScale(v),
+
+              ),
+
+            ),
+
+          ),
           // ===== 车机顶部避让 =====
 
           ListTile(

@@ -526,11 +526,8 @@ class _TvFocusState extends State<TvFocus> {
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: () {
-            if (!_focused) {
-              _focusNode.requestFocus();
-            } else {
-              widget.onSelect?.call();
-            }
+            _focusNode.requestFocus();
+            widget.onSelect?.call();
           },
           child: AbsorbPointer(
             absorbing: true,
