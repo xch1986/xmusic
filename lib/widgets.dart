@@ -938,3 +938,171 @@ class LanPushReceiver {
     } catch (_) {}
   }
 }
+
+
+/// Web 配置服务器：手机浏览器访问 http://<设备IP>:8765 填写配置。
+/// 参考电视软件配网方式，支持 Navidrome + NAS/WebDAV 配置。
+class WebConfigServer {
+  HttpServer? _server;
+  final AppSettings settings;
+  final void Function(String message)? onLog;
+
+  WebConfigServer({required this.settings, this.onLog});
+
+  bool get running => _server != null;
+  int get port => 8765;
+
+  /// 启动服务器，返回 http://<ip>:<port>
+  Future<String> start() async {
+    if (_server != null) return _url;
+    _server = await HttpServer.bind(InternetAddress.anyIPv4, port);
+    _server!.listen(_handleRequest, onError: (e) => onLog?.call('服务器错误: $e'));
+    final ip = await _getLocalIp();
+    final url = 'http://$ip:$port';
+    onLog?.call('Web 配置已启动: $url');
+    return url;
+  }
+
+  void stop() {
+    _server?.close(force: true);
+    _server = null;
+    onLog?.call('Web 配置已停止');
+  }
+
+  Future<void> _handleRequest(HttpRequest req) async {
+    try {
+      final path = req.uri.path;
+      if (req.method == 'GET' && (path == '/' || path == '/index.html')) {
+        req.response.headers.contentType = ContentType.html;
+        req.response.write(_buildHtml());
+      } else if (req.method == 'POST' && path == '/config') {
+        final body = await utf8.decoder.bind(req).join();
+        await _applyConfig(body);
+        req.response.headers.contentType = ContentType.html;
+        req.response.write('<html><body style="font-family:sans-serif;text-align:center;padding:40px"><h2>\u2705 配置已保存</h2><p>可以关闭此页面</p></body></html>');
+      } else {
+        req.response.statusCode = 404;
+        req.response.write('Not Found');
+      }
+    } catch (e) {
+      req.response.statusCode = 500;
+      req.response.write('Error: $e');
+    }
+    await req.response.close();
+  }
+
+  Future<void> _applyConfig(String body) async {
+    final j = jsonDecode(body) as Map<String, dynamic>;
+    final sub = (j['subsonic'] as Map?)?.cast<String, dynamic>();
+    if (sub != null && (sub['url'] ?? '').toString().isNotEmpty) {
+      final salt = SubsonicClient.randomSalt();
+      final token = SubsonicClient.makeToken((sub['pass'] ?? '').toString(), salt);
+      await settings.saveLoginRaw(
+        (sub['url'] ?? '').toString().trim(),
+        (sub['user'] ?? '').toString().trim(),
+        salt,
+        token,
+      );
+      onLog?.call('Navidrome 配置已保存: ${sub['user']}@${sub['url']}');
+    }
+    final dav = (j['webdav'] as Map?)?.cast<String, dynamic>();
+    if (dav != null && (dav['url'] ?? '').toString().isNotEmpty) {
+      await settings.setWebdav(
+        (dav['url'] ?? '').toString().trim(),
+        (dav['user'] ?? '').toString().trim(),
+        (dav['pass'] ?? '').toString(),
+        path: (dav['path'] ?? '').toString().trim(),
+        name: (dav['name'] ?? '').toString().trim(),
+      );
+      onLog?.call('NAS 配置已保存: ${dav['url']}');
+    }
+  }
+
+  String _buildHtml() {
+    return ''
+    '<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>xmusic \u914d\u7f6e</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,sans-serif;background:#1a1a2e;color:#eee;padding:16px;max-width:600px;margin:0 auto}
+h1{font-size:20px;text-align:center;margin:16px 0;color:#e94560}
+h2{font-size:16px;margin:20px 0 10px;padding-bottom:6px;border-bottom:1px solid #333}
+label{display:block;margin:12px 0 4px;font-size:14px;color:#aaa}
+input{width:100%;padding:10px 12px;border:1px solid #444;border-radius:8px;background:#16213e;color:#eee;font-size:15px}
+input:focus{outline:none;border-color:#e94560}
+button{width:100%;padding:14px;margin:24px 0 8px;border:none;border-radius:10px;background:#e94560;color:#fff;font-size:17px;font-weight:700;cursor:pointer}
+button:active{opacity:.8}
+.note{font-size:12px;color:#666;text-align:center;margin-top:12px}
+</style>
+</head>
+<body>
+<h1>\ud83c\udfb5 xmusic \u8bbe\u5907\u914d\u7f6e</h1>
+
+<h2>Navidrome \u670d\u52a1\u5668</h2>
+<label>\u670d\u52a1\u5668\u5730\u5740</label>
+<input id="sub_url" placeholder="http://192.168.1.100:4533">
+<label>\u7528\u6237\u540d</label>
+<input id="sub_user" placeholder="\u7528\u6237\u540d">
+<label>\u5bc6\u7801</label>
+<input id="sub_pass" type="password" placeholder="\u5bc6\u7801">
+
+<h2>NAS / WebDAV</h2>
+<label>\u5730\u5740</label>
+<input id="dav_url" placeholder="http://192.168.1.100:5005">
+<label>\u7528\u6237\u540d</label>
+<input id="dav_user" placeholder="\u7528\u6237\u540d">
+<label>\u5bc6\u7801</label>
+<input id="dav_pass" type="password" placeholder="\u5bc6\u7801">
+<label>\u8def\u5f84</label>
+<input id="dav_path" placeholder="/music">
+<label>\u663e\u793a\u540d\u79f0</label>
+<input id="dav_name" placeholder="\u6211\u7684NAS">
+
+<button onclick="submit()">\u63d0\u4ea4\u914d\u7f6e</button>
+<p class="note">\u63d0\u4ea4\u540e\u914d\u7f6e\u5c06\u76f4\u63a5\u5199\u5165\u8bbe\u5907\uff0c\u65e0\u9700\u5728\u8f66\u673a\u4e0a\u64cd\u4f5c</p>
+
+<script>
+function submit(){
+  const v=id=>document.getElementById(id).value.trim();
+  const data={
+    subsonic:{url:v('sub_url'),user:v('sub_user'),pass:document.getElementById('sub_pass').value},
+    webdav:{url:v('dav_url'),user:v('dav_user'),pass:document.getElementById('dav_pass').value,path:v('dav_path'),name:v('dav_name')}
+  };
+  if(!data.subsonic.url && !data.webdav.url){alert('\u8bf7\u81f3\u5c11\u586b\u5199\u4e00\u9879');return;}
+  fetch('/config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})
+    .then(r=>r.text()).then(html=>{document.open();document.write(html);document.close();})
+    .catch(e=>alert('\u63d0\u4ea4\u5931\u8d25: '+e));
+}
+</script>
+</body>
+</html>
+    '';
+  }
+
+  Future<String> _getLocalIp() async {
+    try {
+      final interfaces = await NetworkInterface.list(
+          includeLinkLocal: false, type: InternetAddressType.IPv4);
+      for (final iface in interfaces) {
+        for (final addr in iface.addresses) {
+          if (!addr.isLoopback) return addr.address;
+        }
+      }
+    } catch (_) {}
+    return '127.0.0.1';
+  }
+
+  String get _url {
+    return 'http://$_localIpCache:$port';
+  }
+
+  String? _localIpCache;
+  Future<String> get _localIp async {
+    _localIpCache ??= await _getLocalIp();
+    return _localIpCache!;
+  }
+}

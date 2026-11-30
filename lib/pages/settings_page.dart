@@ -1191,6 +1191,8 @@ class SettingsPage extends StatelessWidget {
 
           ),
 
+          _WebConfigSection(settings: settings),
+
           // ===== 睡前模式 =====
 
           SwitchListTile(
@@ -1884,6 +1886,87 @@ class SettingsPage extends StatelessWidget {
 }
 
 
+
+/// Web 配置区块：手机浏览器访问 http://<IP>:8765 填写配置。
+class _WebConfigSection extends StatefulWidget {
+  const _WebConfigSection({required this.settings});
+  final AppSettings settings;
+  @override
+  State<_WebConfigSection> createState() => _WebConfigSectionState();
+}
+
+class _WebConfigSectionState extends State<_WebConfigSection> {
+  late final WebConfigServer _server;
+  bool _running = false;
+  String _url = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _server = WebConfigServer(settings: widget.settings);
+  }
+
+  @override
+  void dispose() {
+    _server.stop();
+    super.dispose();
+  }
+
+  Future<void> _toggle(bool on) async {
+    if (on) {
+      try {
+        final url = await _server.start();
+        if (mounted) setState(() { _running = true; _url = url; });
+      } catch (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('启动失败: $e')),
+          );
+        }
+      }
+    } else {
+      _server.stop();
+      if (mounted) setState(() { _running = false; _url = ''; });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(children: [
+      ListTile(
+        leading: const Icon(Icons.wifi_tethering_rounded),
+        title: const Text('Web 配置（手机浏览器填写）'),
+        subtitle: Text(_running ? _url : '启动后手机访问下方地址填写配置'),
+        trailing: Switch(value: _running, onChanged: _toggle),
+      ),
+      if (_running && _url.isNotEmpty) ...[
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+          child: SelectableText(
+            _url,
+            style: TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w700,
+              color: Theme.of(context).colorScheme.primary,
+            ),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(12),
+            child: Image.network(
+              'https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${Uri.encodeComponent(_url)}',
+              width: 180,
+              height: 180,
+              errorBuilder: (_, __, ___) => const Icon(Icons.qr_code_2_rounded, size: 180),
+            ),
+          ),
+        ),
+      ],
+    ]);
+  }
+}
 
 /// 纯 Dart 目录浏览器：无需额外插件，配合“所有文件访问”权限使用。
 

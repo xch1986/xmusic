@@ -48,13 +48,15 @@ class MiniPlayer extends StatelessWidget {
             (isLandscape && isCarScreen
                 ? carBottomInsetOf(context, settings)
                 : mq.padding.bottom.clamp(0.0, 48.0));
-        final coverSize = isLandscape ? 56.0 : 72.0;
+        final _hs = settings.navBarHeightScale;
+        final _ts = settings.navBarTextScale;
+        final coverSize = (isLandscape ? 56.0 : 72.0) * _hs;
         final hPad = isLandscape ? 32.0 : 24.0;
-        final vPad = isLandscape ? 10.0 : 18.0;
+        final vPad = (isLandscape ? 10.0 : 18.0) * _hs;
         final gap = isLandscape ? 16.0 : 22.0;
-        final iconSize = isLandscape ? 28.0 : 38.0;
-        final titleSize = isLandscape ? 26.0 : 22.0;
-        final artistSize = isLandscape ? 18.0 : 18.0;
+        final iconSize = (isLandscape ? 28.0 : 38.0) * _hs;
+        final titleSize = (isLandscape ? 26.0 : 22.0) * _ts;
+        final artistSize = (isLandscape ? 18.0 : 18.0) * _ts;
 
         return ClipRect(
           child: BackdropFilter(

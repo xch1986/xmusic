@@ -383,7 +383,10 @@ class _HomePageState extends State<HomePage> {
       RefreshIndicator(
         onRefresh: _reload,
         child: ListView(
-          padding: const EdgeInsets.only(bottom: 24),
+          padding: EdgeInsets.only(
+            top: mq.viewPadding.top + (carLand ? 0 : kToolbarHeight) + 8,
+            bottom: 24,
+          ),
           children: [
             // QQ 电台（匿名接口：电台列表 → 点进拉 5 首推荐歌曲）
             Padding(
