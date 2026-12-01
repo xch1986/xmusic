@@ -1034,7 +1034,7 @@ class _HomePageState extends State<HomePage> {
       for (final p in playlists) {
         try {
           await s.addImportedQqPlaylist(p['id']!, p['name']!,
-              cover: p['cover']);
+              cover: p['cover'] ?? '');
           ok++;
         } catch (_) {
           fail++;
