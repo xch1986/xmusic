@@ -73,6 +73,8 @@ class _HomePageState extends State<HomePage> {
     widget.settings.addListener(_onSettingsChanged);
     _load();
     _loadPrefs();
+    // 旧版导入无封面的 ID 歌单：进页后异步补封面
+    WidgetsBinding.instance.addPostFrameCallback((_) => _backfillIdCovers());
   }
 
   /// 恢复歌单广场分类 / QQ电台分组的下拉选择（用户要求下次启动记住）
@@ -380,14 +382,39 @@ class _HomePageState extends State<HomePage> {
         removeTop: true,
         child: Stack(
           children: [
-      RefreshIndicator(
-        onRefresh: _reload,
-        child: ListView(
-          padding: EdgeInsets.only(
-            top: mq.viewPadding.top + ((carLand || widget.settings.tvMode) ? 8 : widget.settings.carTopInset),
-            bottom: 24,
-          ),
+      DefaultTabController(
+        length: 6,
+        child: Column(
           children: [
+            Padding(
+              padding: EdgeInsets.only(
+                top: mq.viewPadding.top + ((carLand || widget.settings.tvMode) ? 8 : widget.settings.carTopInset),
+                left: 8,
+                right: 8,
+              ),
+              child: TabBar(
+                isScrollable: true,
+                labelStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+                unselectedLabelStyle: const TextStyle(fontWeight: FontWeight.w500, fontSize: 14),
+                tabs: const [
+                  Tab(text: 'QQ电台'),
+                  Tab(text: 'QQ歌单'),
+                  Tab(text: 'QQ音乐榜'),
+                  Tab(text: '网易云榜'),
+                  Tab(text: 'LX精选'),
+                  Tab(text: 'ID歌单'),
+                ],
+              ),
+            ),
+            Expanded(
+              child: TabBarView(
+                children: [
+                  // ===== Tab 1: QQ电台 =====
+                  RefreshIndicator(
+                    onRefresh: _reload,
+                    child: ListView(
+                      padding: const EdgeInsets.only(bottom: 24),
+                      children: [
             // QQ 电台（匿名接口：电台列表 → 点进拉 5 首推荐歌曲）
             Padding(
               key: _secKeys['radio'],
@@ -536,7 +563,15 @@ class _HomePageState extends State<HomePage> {
                 );
               },
             ),
-
+                    ],
+                  ),
+                ),
+                // ===== Tab 2: QQ歌单 =====
+                RefreshIndicator(
+                  onRefresh: _reload,
+                  child: ListView(
+                    padding: const EdgeInsets.only(bottom: 24),
+                    children: [
             // QQ 精选歌单（用户强烈要求；硬编码 dissid，点进才拉歌曲）
             Padding(
               key: _secKeys['playlists'],
@@ -683,99 +718,43 @@ class _HomePageState extends State<HomePage> {
               },
             ),
 
-            // 排行榜网格（QQ音乐榜 → lx精选 → 网易云榜，无总标题）
-            FutureBuilder<List<Map<String, dynamic>>>(
-              key: _secKeys['toplists'],
-              future: _toplists,
-              builder: (context, snap) {
-                if (!snap.hasData || snap.data!.isEmpty) {
-                  // 后台加载中：先渲染占位图标卡（渐变底+榜单图标），数据加载完成自动填充，不再空白/转圈
-                  final car = isCarScreen(context);
-                  final carP = car && MediaQuery.sizeOf(context).width < MediaQuery.sizeOf(context).height;
-                  return GridView(
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    gridDelegate: carP
-                        ? const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 3, mainAxisSpacing: 12, crossAxisSpacing: 10, childAspectRatio: 0.98)
-                        : SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: (car ? 176 : 118) * widget.settings.homeCardScale, mainAxisSpacing: car ? 12 : 10, crossAxisSpacing: 10, childAspectRatio: car ? 0.8 : 1.1),
-                    children: List.generate(carP ? 9 : 12, (i) {
-                      const phs = [
-                        [Color(0xFF3A6DF0), Color(0xFF5B8CFA)],
-                        [Color(0xFF8E44AD), Color(0xFFB572E8)],
-                        [Color(0xFF00A884), Color(0xFF2FB8A0)],
-                        [Color(0xFFE67E22), Color(0xFFF0A45A)],
-                        [Color(0xFF16A085), Color(0xFF3BC8A8)],
-                        [Color(0xFF2980B9), Color(0xFF5FA8E0)],
-                      ];
-                      final g = phs[i % phs.length];
-                      return Container(
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(12),
-                          gradient: LinearGradient(
-                            begin: Alignment.topLeft, end: Alignment.bottomRight,
-                            colors: g,
-                          ),
-                        ),
-                        alignment: Alignment.center,
-                        child: const Icon(Icons.queue_music_rounded, color: Colors.white70, size: 26),
-                      );
-                    }),
-                  );
-                }
-                // 网易云前8 + QQ前4，分两个子板块并标注来源
-                final ne = snap.data!.where((t) => t['source'] != 'qq').take(8).toList();
-                final qq = snap.data!.where((t) => t['source'] == 'qq').take(4).toList();
-                final car = isCarScreen(context);
-                final carP = car && MediaQuery.sizeOf(context).width < MediaQuery.sizeOf(context).height;
-                Widget grid(List<Map<String, dynamic>> items, String source) {
-                  return GridView(
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    gridDelegate: carP
-                        ? const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 3, mainAxisSpacing: 12, crossAxisSpacing: 10, childAspectRatio: 0.98)
-                        : SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: (car ? 176 : 118) * widget.settings.homeCardScale, mainAxisSpacing: car ? 12 : 10, crossAxisSpacing: 10, childAspectRatio: car ? 0.8 : 1.1),
-                    children: items.map((t) => _toplistCardV2(
-                      t['name'] as String,
-                      t['id'] as String,
-                      t['coverImgUrl'] as String?,
-                      source: source,
-                    )).toList(),
-                  );
-                }
-                Widget sectionTitle(String text) => Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 2),
-                  child: Text(text,
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          color: Theme.of(context).colorScheme.onSurfaceVariant,
-                          fontWeight: FontWeight.w700, fontSize: 13)),
-                );
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    sectionTitle('QQ音乐榜'),
-                    grid(qq, 'qq'),
-                    sectionTitle('网易云榜'),
-                    grid(ne, 'ne'),
-                    sectionTitle('LX精选'),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                      child: GridView(
-                        shrinkWrap: true,
-                        physics: const NeverScrollableScrollPhysics(),
-                        gridDelegate: carP
-                            ? const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 3, mainAxisSpacing: 12, crossAxisSpacing: 10, childAspectRatio: 0.86)
-                            : SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: (car ? 176 : 118) * widget.settings.homeCardScale, mainAxisSpacing: car ? 12 : 10, crossAxisSpacing: 10, childAspectRatio: car ? 0.7 : 0.72),
-                        children: ExternalApi.lxPresets.map((p) => _lxCardV2(p['name']!, p['id']!, p['coverUrl'] as String?)).toList(),
-                      ),
-                    ),
-                  ],
-                );
-              },
+                    ],
+                  ),
+                ),
+                // ===== Tab 3: QQ音乐榜 =====
+                RefreshIndicator(
+                  onRefresh: _reload,
+                  child: ListView(
+                    padding: const EdgeInsets.only(bottom: 24),
+                    children: [_toplistTab('qq')],
+                  ),
+                ),
+                // ===== Tab 4: 网易云榜 =====
+                RefreshIndicator(
+                  onRefresh: _reload,
+                  child: ListView(
+                    padding: const EdgeInsets.only(bottom: 24),
+                    children: [_toplistTab('ne')],
+                  ),
+                ),
+                // ===== Tab 5: LX精选 =====
+                RefreshIndicator(
+                  onRefresh: _reload,
+                  child: ListView(
+                    padding: const EdgeInsets.only(bottom: 24),
+                    children: [_lxTab()],
+                  ),
+                ),
+                // ===== Tab 6: ID歌单 =====
+                RefreshIndicator(
+                  onRefresh: _reload,
+                  child: _idTab(),
+                ),
+                ],
+              ),
             ),
           ],
-          ),
+        ),
       ),
           ],
         ),
@@ -783,6 +762,208 @@ class _HomePageState extends State<HomePage> {
     )),
       );
     });
+  }
+
+  /// Tab「QQ音乐榜」/「网易云榜」：_toplists 按 source 过滤。
+  Widget _toplistTab(String source) {
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: _toplists,
+      builder: (context, snap) {
+        final items = (snap.data ?? const <Map<String, dynamic>>[])
+            .where((t) => source == 'qq'
+                ? t['source'] == 'qq'
+                : t['source'] != 'qq')
+            .toList();
+        if (items.isEmpty) {
+          return const Padding(
+            padding: EdgeInsets.fromLTRB(16, 24, 16, 24),
+            child: Text('榜单加载中或暂无数据',
+                style: TextStyle(color: Colors.grey, fontSize: 13)),
+          );
+        }
+        final car = isCarScreen(context);
+        final carP = car &&
+            MediaQuery.sizeOf(context).width <
+                MediaQuery.sizeOf(context).height;
+        return GridView(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          gridDelegate: carP
+              ? const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 3,
+                  mainAxisSpacing: 12,
+                  crossAxisSpacing: 10,
+                  childAspectRatio: 0.98)
+              : SliverGridDelegateWithMaxCrossAxisExtent(
+                  maxCrossAxisExtent:
+                      (car ? 176 : 118) * widget.settings.homeCardScale,
+                  mainAxisSpacing: car ? 12 : 10,
+                  crossAxisSpacing: 10,
+                  childAspectRatio: car ? 0.8 : 1.1),
+          children: items
+              .map((t) => _toplistCardV2(
+                    t['name'] as String,
+                    t['id'] as String,
+                    t['coverImgUrl'] as String?,
+                    source: source,
+                  ))
+              .toList(),
+        );
+      },
+    );
+  }
+
+  /// Tab「LX精选」：静态预设网格（与原榜单区 LX 网格一致）。
+  Widget _lxTab() {
+    final car = isCarScreen(context);
+    final carP = car &&
+        MediaQuery.sizeOf(context).width < MediaQuery.sizeOf(context).height;
+    return GridView(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      gridDelegate: carP
+          ? const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 3,
+              mainAxisSpacing: 12,
+              crossAxisSpacing: 10,
+              childAspectRatio: 0.86)
+          : SliverGridDelegateWithMaxCrossAxisExtent(
+              maxCrossAxisExtent:
+                  (car ? 176 : 118) * widget.settings.homeCardScale,
+              mainAxisSpacing: car ? 12 : 10,
+              crossAxisSpacing: 10,
+              childAspectRatio: car ? 0.7 : 0.72),
+      children: ExternalApi.lxPresets
+          .map((p) => _lxCardV2(p['name']!, p['id']!, p['coverUrl'] as String?))
+          .toList(),
+    );
+  }
+
+  /// Tab「ID歌单」：音乐库导入的 QQ 歌单，卡片与首页歌单一致、行距收紧(8)。
+  Widget _idTab() {
+    return ListenableBuilder(
+      listenable: widget.settings,
+      builder: (context, _) {
+        final list = widget.settings.importedQqPlaylists;
+        if (list.isEmpty) {
+          return const Padding(
+            padding: EdgeInsets.fromLTRB(24, 32, 24, 24),
+            child: Center(
+              child: Text('还没有 ID 歌单\n到 音乐库 → ID歌单 里点「+」导入',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: Colors.grey, fontSize: 13)),
+            ),
+          );
+        }
+        final car = isCarScreen(context);
+        final carP = car &&
+            MediaQuery.sizeOf(context).width < MediaQuery.sizeOf(context).height;
+        return GridView.builder(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          gridDelegate: carP
+              ? const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 3,
+                  mainAxisSpacing: 8,
+                  crossAxisSpacing: 10,
+                  childAspectRatio: 0.86)
+              : SliverGridDelegateWithMaxCrossAxisExtent(
+                  maxCrossAxisExtent:
+                      (car ? 176 : 118) * widget.settings.homeCardScale,
+                  mainAxisSpacing: 8,
+                  crossAxisSpacing: 10,
+                  childAspectRatio: car ? 0.7 : 0.72),
+          itemCount: list.length,
+          itemBuilder: (context, i) {
+            final e = list[i];
+            final cover = (e['cover'] ?? '').toString();
+            return GestureDetector(
+              onLongPress: () => _showIdPlaylistMenu(e),
+              child: _qqPlaylistCardV2(
+                  e['name'] ?? '歌单', e['id']!, cover.isEmpty ? null : cover),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  /// ID 歌单长按菜单：重命名 / 删除（与音乐库一致）。
+  Future<void> _showIdPlaylistMenu(Map<String, String> e) async {
+    final action = await showModalBottomSheet<String>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              title: Text(e['name'] ?? '歌单',
+                  maxLines: 1, overflow: TextOverflow.ellipsis),
+              subtitle: Text('ID: ${e['id']}', maxLines: 1),
+            ),
+            ListTile(
+              leading: const Icon(Icons.edit_outlined),
+              title: const Text('重命名'),
+              onTap: () => Navigator.pop(ctx, 'rename'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.delete_outline),
+              title: const Text('删除'),
+              onTap: () => Navigator.pop(ctx, 'delete'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (!mounted || action == null) return;
+    if (action == 'rename') {
+      final ctrl = TextEditingController(text: e['name'] ?? '');
+      final name = await showDialog<String>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('重命名歌单'),
+          content: TextField(
+            controller: ctrl,
+            autofocus: true,
+            maxLength: 30,
+            decoration: const InputDecoration(labelText: '歌单名称'),
+          ),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('取消')),
+            FilledButton(
+                onPressed: () => Navigator.pop(ctx, ctrl.text),
+                child: const Text('确定')),
+          ],
+        ),
+      );
+      if (name != null && name.trim().isNotEmpty) {
+        await widget.settings.renameImportedQqPlaylist(e['id']!, name.trim());
+        if (mounted) setState(() {});
+      }
+    } else if (action == 'delete') {
+      await widget.settings.removeImportedQqPlaylist(e['id']!);
+      if (mounted) setState(() {});
+    }
+  }
+
+  /// 旧版导入的 ID 歌单无封面：异步补封面（失败静默）。
+  Future<void> _backfillIdCovers() async {
+    final need = widget.settings.importedQqPlaylists
+        .where((e) => (e['cover'] ?? '').toString().isEmpty)
+        .toList();
+    for (final e in need) {
+      if (!mounted) return;
+      final cover =
+          await widget.controller.external.qqPlaylistCover(e['id']!);
+      if (!mounted) return;
+      if (cover.isNotEmpty) {
+        await widget.settings.updateImportedQqCover(e['id']!, cover: cover);
+        if (mounted) setState(() {});
+      }
+    }
   }
 
   /// 每日30首小卡（在线/本地两栏）：渐变底 + 图标 + 标题副标题，点击进对应歌单。
