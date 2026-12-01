@@ -847,12 +847,31 @@ class _HomePageState extends State<HomePage> {
             ),
             Expanded(
               child: list.isEmpty
-                  ? const Padding(
-                      padding: EdgeInsets.fromLTRB(24, 32, 24, 24),
+                  ? Padding(
+                      padding: const EdgeInsets.fromLTRB(24, 32, 24, 24),
                       child: Center(
-                        child: Text('还没有 ID 歌单\n点上方「+」，粘贴歌单链接或填歌单 ID\n例：y.qq.com/.../9683093831 → 9683093831',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(color: Colors.grey, fontSize: 13)),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Text('还没有 ID 歌单\n点上方「+」，粘贴歌单链接或填歌单 ID\n例：y.qq.com/.../9683093831 → 9683093831',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(color: Colors.grey, fontSize: 13)),
+                            const SizedBox(height: 16),
+                            Builder(builder: (_) {
+                              final raw = widget.settings.debugImportedQqRaw();
+                              final rawStr = raw.isEmpty ? '(空)' : raw.join(', ');
+                              final msg = '[诊断] prefs原始 ' + raw.length.toString() + ' 条: ' + rawStr;
+                              return Text(
+                                msg,
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                    color: Colors.orange.shade700,
+                                    fontSize: 11,
+                                    fontFamily: 'monospace'),
+                              );
+                            }),
+                          ],
+                        ),
                       ),
                     )
                   : GridView.builder(

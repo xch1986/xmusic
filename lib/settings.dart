@@ -678,6 +678,10 @@ class AppSettings extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// 自诊断：返回 SharedPreferences 里 imported_qq_playlists 的原始字符串列表。
+  List<String> debugImportedQqRaw() =>
+      _prefs.getStringList(_kImportedQq) ?? const [];
+
   SubsonicClient buildClient() {
     return SubsonicClient(
       baseUrl: serverUrl,
