@@ -365,9 +365,12 @@ class _HomePageState extends State<HomePage> {
       child: Scaffold(
       backgroundColor: Colors.transparent,
       extendBodyBehindAppBar: true,
-      // 车机横屏：AppBar 高度压到 0，内容延伸到屏幕顶部（车机系统栏在 App 外）
+      // [xmusic] AppBar 恒 0 高（与音乐库/搜索/设置一致）：透明 AppBar 在竖屏会吞掉
+      // body 顶部 TabBar 的触摸事件（extendBodyBehindAppBar 让内容延伸到其下方）。
+      // 顶部间距由 body Padding（viewPadding.top + 顶部避让滑块）负责。
       appBar: AppBar(
-        toolbarHeight: carLand ? 0 : kToolbarHeight,
+        toolbarHeight: 0.0,
+        primary: false,
         automaticallyImplyLeading: false,
         backgroundColor: Colors.transparent,
       ),
