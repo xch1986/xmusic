@@ -52,12 +52,6 @@ class _HomePageState extends State<HomePage> {
     {'id': 64, 'name': 'KTV热歌'},
   ];
   late Future<List<Song>> _localRec;
-  /// 首页大类分区定位（TV 分层导航：OK 大类 → 滚动定位）
-  final Map<String, GlobalKey> _secKeys = {
-    'toplists': GlobalKey(),
-    'playlists': GlobalKey(),
-    'radio': GlobalKey(),
-  };
   /// 小类选择行焦点节点（OK 大类后交焦点 = 进小类）
   final FocusNode _playlistCatFocus = FocusNode();
   final FocusNode _radioCatFocus = FocusNode();
@@ -416,19 +410,6 @@ class _HomePageState extends State<HomePage> {
                       padding: const EdgeInsets.only(bottom: 24),
                       children: [
             // QQ 电台（匿名接口：电台列表 → 点进拉 5 首推荐歌曲）
-            Padding(
-              key: _secKeys['radio'],
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text('QQ电台',
-                        style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.w700)),
-                  ),
-                ],
-              ),
-            ),
             FutureBuilder<List<Map<String, dynamic>>>(
               future: _qqRadios,
               builder: (context, snap) {
@@ -573,19 +554,6 @@ class _HomePageState extends State<HomePage> {
                     padding: const EdgeInsets.only(bottom: 24),
                     children: [
             // QQ 精选歌单（用户强烈要求；硬编码 dissid，点进才拉歌曲）
-            Padding(
-              key: _secKeys['playlists'],
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text('QQ歌单',
-                        style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.w700)),
-                  ),
-                ],
-              ),
-            ),
             // QQ歌单分类切换（歌单广场）：下拉菜单选择分类
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -841,52 +809,139 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  /// Tab「ID歌单」：音乐库导入的 QQ 歌单，卡片与首页歌单一致、行距收紧(8)。
+  /// Tab「ID歌单」：导入的 QQ 歌单，卡片与首页歌单一致、行距收紧(8)。
   Widget _idTab() {
     return ListenableBuilder(
       listenable: widget.settings,
       builder: (context, _) {
         final list = widget.settings.importedQqPlaylists;
-        if (list.isEmpty) {
-          return const Padding(
-            padding: EdgeInsets.fromLTRB(24, 32, 24, 24),
-            child: Center(
-              child: Text('还没有 ID 歌单\n到 音乐库 → ID歌单 里点「+」导入',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: Colors.grey, fontSize: 13)),
-            ),
-          );
-        }
         final car = isCarScreen(context);
         final carP = car &&
             MediaQuery.sizeOf(context).width < MediaQuery.sizeOf(context).height;
-        return GridView.builder(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          gridDelegate: carP
-              ? const SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 3,
-                  mainAxisSpacing: 8,
-                  crossAxisSpacing: 10,
-                  childAspectRatio: 0.86)
-              : SliverGridDelegateWithMaxCrossAxisExtent(
-                  maxCrossAxisExtent:
-                      (car ? 176 : 118) * widget.settings.homeCardScale,
-                  mainAxisSpacing: 8,
-                  crossAxisSpacing: 10,
-                  childAspectRatio: car ? 0.7 : 0.72),
-          itemCount: list.length,
-          itemBuilder: (context, i) {
-            final e = list[i];
-            final cover = (e['cover'] ?? '').toString();
-            return GestureDetector(
-              onLongPress: () => _showIdPlaylistMenu(e),
-              child: _qqPlaylistCardV2(
-                  e['name'] ?? '歌单', e['id']!, cover.isEmpty ? null : cover),
-            );
-          },
+        return Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 8, 4),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      list.isEmpty
+                          ? '输入 QQ 歌单 ID 或链接导入'
+                          : '已导入 ${list.length} 个歌单，点右侧「+」继续导入',
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color:
+                              Theme.of(context).colorScheme.onSurfaceVariant),
+                    ),
+                  ),
+                  IconButton.filledTonal(
+                    tooltip: '导入歌单',
+                    onPressed: _showIdImportDialog,
+                    icon: const Icon(Icons.add_rounded),
+                  ),
+                ],
+              ),
+            ),
+            Expanded(
+              child: list.isEmpty
+                  ? const Padding(
+                      padding: EdgeInsets.fromLTRB(24, 32, 24, 24),
+                      child: Center(
+                        child: Text('还没有 ID 歌单\n点上方「+」，粘贴歌单链接或填歌单 ID\n例：y.qq.com/.../9683093831 → 9683093831',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(color: Colors.grey, fontSize: 13)),
+                      ),
+                    )
+                  : GridView.builder(
+                      padding:
+                          const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                      gridDelegate: carP
+                          ? const SliverGridDelegateWithFixedCrossAxisCount(
+                              crossAxisCount: 3,
+                              mainAxisSpacing: 8,
+                              crossAxisSpacing: 10,
+                              childAspectRatio: 0.86)
+                          : SliverGridDelegateWithMaxCrossAxisExtent(
+                              maxCrossAxisExtent: (car ? 176 : 118) *
+                                  widget.settings.homeCardScale,
+                              mainAxisSpacing: 8,
+                              crossAxisSpacing: 10,
+                              childAspectRatio: car ? 0.7 : 0.72),
+                      itemCount: list.length,
+                      itemBuilder: (context, i) {
+                        final e = list[i];
+                        final cover = (e['cover'] ?? '').toString();
+                        return GestureDetector(
+                          onLongPress: () => _showIdPlaylistMenu(e),
+                          child: _qqPlaylistCardV2(e['name'] ?? '歌单',
+                              e['id']!, cover.isEmpty ? null : cover),
+                        );
+                      },
+                    ),
+            ),
+          ],
         );
       },
     );
+  }
+
+  /// ID 歌单导入：弹窗收 ID/链接 → 拉取校验 → 存入 → 自动打开。
+  Future<void> _showIdImportDialog() async {
+    final ctrl = TextEditingController();
+    final raw = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('导入 QQ 歌单'),
+        content: TextField(
+          controller: ctrl,
+          autofocus: true,
+          decoration: const InputDecoration(
+            hintText: '歌单 ID 或歌单链接',
+            isDense: true,
+          ),
+          onSubmitted: (_) => Navigator.of(ctx).pop(ctrl.text),
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('取消')),
+          FilledButton(
+              onPressed: () => Navigator.of(ctx).pop(ctrl.text),
+              child: const Text('导入')),
+        ],
+      ),
+    );
+    ctrl.dispose();
+    final dissid = _extractQqId(raw ?? '');
+    if (dissid.isEmpty || !mounted) return;
+    showDialog(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) => const Center(child: CircularProgressIndicator()));
+    String name = '';
+    List<Song> songs = const [];
+    String cover = '';
+    try {
+      (name, songs, cover) =
+          await widget.controller.external.qqPlaylistDetail(dissid);
+    } catch (_) {/* 拉取失败按空处理 */}
+    if (!mounted) return;
+    Navigator.pop(context);
+    if (songs.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('导入失败：未找到该歌单，请检查 ID')));
+      return;
+    }
+    await widget.settings.addImportedQqPlaylist(
+        dissid, name.isEmpty ? '歌单 $dissid' : name,
+        cover: cover);
+    if (!mounted) return;
+    await _openQqPlaylist(name.isEmpty ? '歌单 $dissid' : name, dissid, cover);
+  }
+
+  static String _extractQqId(String raw) {
+    final m = RegExp(r'(\d{5,})').firstMatch(raw);
+    return m?.group(1) ?? raw.trim();
   }
 
   /// ID 歌单长按菜单：重命名 / 删除（与音乐库一致）。
