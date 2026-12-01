@@ -667,9 +667,15 @@ class AppSettings extends ChangeNotifier {
     unawaited(syncBlacklistPull()); // 启动时从 NAS 拉取合并黑名单
     downloadPath = _prefs.getString(_kDownloadPath) ?? '';
     qqCookie = _prefs.getString(_kQqCookie) ?? '';
-    importedQqPlaylists = ((_prefs.getStringList(_kImportedQq) ?? const [])
-        .map((e) => (jsonDecode(e) as Map).cast<String, String>())
-        .toList());
+    importedQqPlaylists = (_prefs.getStringList(_kImportedQq) ?? const [])
+        .map((e) {
+      try {
+        return (jsonDecode(e) as Map).cast<String, String>();
+      } catch (_) {
+        return <String, String>{};
+      }
+    }).where((e) => e.isNotEmpty).toList();
+    notifyListeners();
   }
 
   SubsonicClient buildClient() {
