@@ -830,13 +830,19 @@ class _HomePageState extends State<HomePage> {
                   Expanded(
                     child: Text(
                       list.isEmpty
-                          ? '输入 QQ 歌单 ID 或链接导入'
+                          ? '输入 QQ 歌单 ID 或链接导入，或从 QQ 账号找回'
                           : '已导入 ${list.length} 个歌单，点右侧「+」继续导入',
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
                           color:
                               Theme.of(context).colorScheme.onSurfaceVariant),
                     ),
                   ),
+                  if (list.isNotEmpty)
+                    IconButton.filledTonal(
+                      tooltip: '从 QQ 账号找回',
+                      onPressed: _recoverFromQq,
+                      icon: const Icon(Icons.cloud_download_outlined),
+                    ),
                   IconButton.filledTonal(
                     tooltip: '导入歌单',
                     onPressed: _showIdImportDialog,
@@ -856,6 +862,18 @@ class _HomePageState extends State<HomePage> {
                             const Text('还没有 ID 歌单\n点上方「+」，粘贴歌单链接或填歌单 ID\n例：y.qq.com/.../9683093831 → 9683093831',
                                 textAlign: TextAlign.center,
                                 style: TextStyle(color: Colors.grey, fontSize: 13)),
+                            const SizedBox(height: 16),
+                            FilledButton.icon(
+                              onPressed: _recoverFromQq,
+                              icon: const Icon(Icons.cloud_download_outlined),
+                              label: const Text('从 QQ 账号找回歌单'),
+                            ),
+                            const SizedBox(height: 8),
+                            OutlinedButton.icon(
+                              onPressed: _recoverFromNas,
+                              icon: const Icon(Icons.storage_outlined),
+                              label: const Text('从 NAS 恢复'),
+                            ),
                             const SizedBox(height: 16),
                             Builder(builder: (_) {
                               final raw = widget.settings.debugImportedQqRaw();
@@ -907,6 +925,8 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
+
+  /// ID 歌单长按菜单：重命名 / 删除（与音乐库一致）。
   /// ID 歌单导入：弹窗收 ID/链接 → 拉取校验 → 存入 → 自动打开。
   Future<void> _showIdImportDialog() async {
     final ctrl = TextEditingController();
@@ -966,7 +986,87 @@ class _HomePageState extends State<HomePage> {
     return m?.group(1) ?? raw.trim();
   }
 
-  /// ID 歌单长按菜单：重命名 / 删除（与音乐库一致）。
+  /// 从 QQ 账号找回歌单：提取 cookie 中 uin（或让用户输入 QQ 号），拉取全部自建歌单导入。
+  Future<void> _recoverFromQq() async {
+    final s = widget.settings;
+    String uin = '';
+    final m = RegExp(r'uin=o?(\d+)').firstMatch(s.qqCookie);
+    if (m != null) uin = m.group(1)!;
+    if (uin.isEmpty) {
+      final ctrl = TextEditingController();
+      uin = await showDialog<String>(
+            context: context,
+            builder: (ctx) => AlertDialog(
+              title: const Text('从 QQ 账号找回'),
+              content: TextField(
+                controller: ctrl,
+                autofocus: true,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(
+                  hintText: '输入你的 QQ 号',
+                  isDense: true,
+                ),
+                onSubmitted: (_) => Navigator.of(ctx).pop(ctrl.text),
+              ),
+              actions: [
+                TextButton(
+                    onPressed: () => Navigator.of(ctx).pop(),
+                    child: const Text('取消')),
+                FilledButton(
+                    onPressed: () => Navigator.of(ctx).pop(ctrl.text),
+                    child: const Text('找回')),
+              ],
+            ),
+          ) ??
+          '';
+      ctrl.dispose();
+    }
+    uin = uin.trim();
+    if (uin.isEmpty || !mounted) return;
+    showDialog(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) => const Center(child: CircularProgressIndicator()));
+    int ok = 0, fail = 0;
+    try {
+      final playlists = await widget.controller.external
+          .qqUserCreatedDiss(uin, cookie: s.qqCookie);
+      for (final p in playlists) {
+        try {
+          await s.addImportedQqPlaylist(p['id']!, p['name']!,
+              cover: p['cover']);
+          ok++;
+        } catch (_) {
+          fail++;
+        }
+      }
+    } catch (e) {
+      fail = -1;
+    }
+    if (!mounted) return;
+    Navigator.pop(context);
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(fail == -1
+            ? '找回失败：请检查 QQ 号或网络'
+            : '找回完成：成功 $ok 个${fail > 0 ? '，失败 $fail 个' : ''}')));
+  }
+
+  /// 从 NAS 恢复歌单：强制拉取 xmusic_blacklist.json 合并。
+  Future<void> _recoverFromNas() async {
+    showDialog(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) => const Center(child: CircularProgressIndicator()));
+    try {
+      await widget.settings.syncBlacklistPull();
+    } catch (_) {}
+    if (!mounted) return;
+    Navigator.pop(context);
+    final n = widget.settings.importedQqPlaylists.length;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(n > 0 ? 'NAS 恢复完成：当前 $n 个歌单' : 'NAS 恢复：未找到歌单（检查 NAS 同步设置）')));
+  }
+
   Future<void> _showIdPlaylistMenu(Map<String, String> e) async {
     final action = await showModalBottomSheet<String>(
       context: context,

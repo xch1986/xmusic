@@ -785,7 +785,7 @@ class AppSettings extends ChangeNotifier {
   Future<void> renameImportedQqPlaylist(String id, String name) async {
     final i = importedQqPlaylists.indexWhere((e) => e['id'] == id);
     if (i < 0) return;
-    importedQqPlaylists[i] = {'id': id, 'name': name};
+    importedQqPlaylists[i] = {'id': id, 'name': name, if (importedQqPlaylists[i]['cover'] != null) 'cover': importedQqPlaylists[i]['cover']!};
     notifyListeners();
     await _prefs.setStringList(
         _kImportedQq, importedQqPlaylists.map((e) => jsonEncode(e)).toList());

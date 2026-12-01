@@ -387,6 +387,48 @@ class ExternalApi {
     }
   }
 
+  /// QQ 用户创建的歌单列表（fcg_user_created_diss，匿名可用，cookie 可选增强）。
+  /// 返回 [{id, name, cover, songCnt}]，tid==0 或 dirid==205(QZone背景音乐) 跳过。
+  Future<List<Map<String, String>>> qqUserCreatedDiss(String uin,
+      {String cookie = ''}) async {
+    final uri =
+        Uri.parse('https://c.y.qq.com/rsc/fcgi-bin/fcg_user_created_diss')
+            .replace(queryParameters: {
+      'hostUin': '0',
+      'hostuin': uin,
+      'sin': '0',
+      'size': '200',
+      'g_tk': '5381',
+      'loginUin': '0',
+      'format': 'json',
+      'inCharset': 'utf8',
+      'outCharset': 'utf-8',
+      'notice': '0',
+      'platform': 'yqq.json',
+      'needNewCode': '0',
+    });
+    final j = await _getRaw(uri, {
+      ..._hQq,
+      'Referer': 'https://y.qq.com/portal/profile.html',
+      if (cookie.isNotEmpty) 'Cookie': cookie,
+    }) as Map<String, dynamic>;
+    final code = (j['code'] as num?)?.toInt() ?? -1;
+    if (code == 4000) throw Exception('该用户未公开歌单，请填 QQ Cookie');
+    if (code != 0) throw Exception('接口返回 code=$code');
+    final dl = ((j['data'] as Map?)?['disslist'] as List?) ?? const [];
+    final out = <Map<String, String>>[];
+    for (final x in dl) {
+      final m = (x as Map).cast<String, dynamic>();
+      final tid = (m['tid'] ?? '').toString();
+      final name = (m['diss_name'] ?? '').toString();
+      final cover = (m['diss_cover'] ?? '').toString();
+      final dirid = (m['dirid'] as num?)?.toInt() ?? 0;
+      if (tid.isEmpty || tid == '0' || dirid == 205) continue;
+      out.add({'id': tid, 'name': name.isEmpty ? '歌单 $tid' : name, 'cover': cover});
+    }
+    return out;
+  }
+
   /// QQ音乐歌词（直连）
   Future<Lyrics?> qqLyric(String songmid) async {
     if (songmid.isEmpty) return null;
