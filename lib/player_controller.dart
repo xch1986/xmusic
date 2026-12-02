@@ -270,15 +270,43 @@ class PlayerController extends ChangeNotifier {
 
 
 
-  /// 洗牌顺序（标准 shuffle：播完一轮才重新洗牌，不重复）；队列变化时按长度自动失效。
+  /// 本轮已播歌曲 id（无放回洗牌：整单走完一轮才允许重复；点播/增删/换清单按 id 天然兼容）。
 
 
 
-  List<int> _shuffleOrder = [];
+  final Set<String> _playedThisCycle = {};
 
 
 
-  int _shufflePos = 0;
+  /// 上一首真正播过的歌（切歌压栈用；存 Song 使历史跨清单仍可回溯播放）。
+
+
+
+  Song? _lastPlayedSong;
+
+
+
+  /// 听歌历史 / 前进栈：previous 弹历史回到上一次真听的歌，next 优先沿前进栈原路返回。
+
+
+
+  final List<Song> _history = [];
+
+
+
+  final List<Song> _forward = [];
+
+
+
+  static const int _historyLimit = 60;
+
+
+
+  /// 导航模式：0=普通切歌(压历史并清前进栈) 1=back(压前进栈) 2=forward(压历史)；成功切歌后复位。
+
+
+
+  int _navMode = 0;
 
 
 
@@ -664,11 +692,11 @@ class PlayerController extends ChangeNotifier {
 
 
 
-  bool get hasNext => queue.length > 1;
+  bool get hasNext => _forward.isNotEmpty || queue.length > 1;
 
 
 
-  bool get hasPrev => queue.length > 1;
+  bool get hasPrev => _history.isNotEmpty || queue.length > 1;
 
 
 
@@ -1446,6 +1474,74 @@ class PlayerController extends ChangeNotifier {
 
 
 
+    // 播放历史：普通切歌把上一首压入历史并作废前进栈；back/forward 导航走对称双栈。
+
+
+
+    final newSong = queue[i];
+
+
+
+    final prevSong = _lastPlayedSong;
+
+
+
+    if (prevSong != null && prevSong.id != newSong.id) {
+
+
+
+      if (_navMode == 1) {
+
+
+
+        _forward.add(prevSong);
+
+
+
+        if (_forward.length > _historyLimit) _forward.removeAt(0);
+
+
+
+      } else {
+
+
+
+        _history.add(prevSong);
+
+
+
+        if (_history.length > _historyLimit) _history.removeAt(0);
+
+
+
+        if (_navMode == 0) _forward.clear();
+
+
+
+      }
+
+
+
+    }
+
+
+
+    _navMode = 0;
+
+
+
+    _lastPlayedSong = newSong;
+
+
+
+    // 本轮已播（无放回洗牌用）
+
+
+
+    _playedThisCycle.add(newSong.id);
+
+
+
     // 记录最近播放（顺序/随机/点列表都算），随机切歌按歌曲 ID 避开最近播过的
 
 
@@ -1663,6 +1759,18 @@ class PlayerController extends ChangeNotifier {
 
 
               notifyListeners();
+
+
+
+              // 试听换源后 id 已变：同步历史/已播标记，防 previous 插回试听版
+
+
+
+              _lastPlayedSong = queue[i];
+
+
+
+              _playedThisCycle.add(queue[i].id);
 
 
 
@@ -2199,51 +2307,23 @@ class PlayerController extends ChangeNotifier {
 
 
 
-    // 标准洗牌：洗牌顺序为空/队列长度变化/已播到末尾 → 重新洗牌（首项避开当前曲目）；
+    // 无放回洗牌：本轮只从「未播集合」随机抽，整单走完一轮才重复。
 
 
 
-    // 否则按洗牌顺序推进，播完一轮才重复。
+    // 手动点播/自动播完都计入已播（见 _loadAndPlay），增删列表按 id 天然兼容，无索引平移问题。
 
 
 
-    if (_shuffleOrder.isEmpty ||
+    final unplayed = <int>[];
 
 
 
-        _shuffleOrder.length != queue.length ||
+    for (var k = 0; k < queue.length; k++) {
 
 
 
-        _shufflePos >= _shuffleOrder.length - 1) {
-
-
-
-      _shuffleOrder = List.generate(queue.length, (i) => i)..shuffle(_rnd);
-
-
-
-      if (_shuffleOrder.isNotEmpty && _shuffleOrder.first == index) {
-
-
-
-        _shuffleOrder[0] = _shuffleOrder.removeLast();
-
-
-
-      }
-
-
-
-      _shufflePos = 0;
-
-
-
-    } else {
-
-
-
-      _shufflePos++;
+      if (!_playedThisCycle.contains(queue[k].id)) unplayed.add(k);
 
 
 
@@ -2251,19 +2331,67 @@ class PlayerController extends ChangeNotifier {
 
 
 
-    if (_shufflePos >= _shuffleOrder.length) _shufflePos = _shuffleOrder.length - 1;
+    if (unplayed.isEmpty) {
 
 
 
-    unawaited(_loadAndPlay(_shuffleOrder[_shufflePos]));
+      // 一轮走完：开新一轮，并把当前曲记为已播，避免跨轮连续重复同一首。
+
+
+
+      _playedThisCycle.clear();
+
+
+
+      final curId = current?.id;
+
+
+
+      if (curId != null) _playedThisCycle.add(curId);
+
+
+
+      for (var k = 0; k < queue.length; k++) {
+
+
+
+        if (!_playedThisCycle.contains(queue[k].id)) unplayed.add(k);
+
+
+
+      }
+
+
+
+      if (unplayed.isEmpty) return;
+
+
+
+    }
+
+
+
+    final pick = unplayed[_rnd.nextInt(unplayed.length)];
+
+
+
+    // 先标已播再加载：抽中的歌若加载失败也不回池，本轮自动跳过坏歌
+
+
+
+    _playedThisCycle.add(queue[pick].id);
+
+
+
+    _navMode = 0;
+
+
+
+    unawaited(_loadAndPlay(pick));
 
 
 
   }
-
-
-
-
 
 
 
@@ -3072,7 +3200,78 @@ class PlayerController extends ChangeNotifier {
 
 
   Future<void> next() async {
+
+
+
     _userTookOver = true;
+
+
+
+    // 前进栈优先：previous 回退后按原路逐首返回
+
+
+
+    if (_forward.isNotEmpty) {
+
+
+
+      final nxt = _forward.removeLast();
+
+
+
+      _navMode = 2;
+
+
+
+      var j = queue.indexWhere((s) => s.id == nxt.id);
+
+
+
+      if (j < 0) {
+
+
+
+        queue = List.of(queue)..insert(index < 0 ? 0 : index, nxt);
+
+
+
+        j = queue.indexWhere((s) => s.id == nxt.id);
+
+
+
+        notifyListeners();
+
+
+
+      }
+
+
+
+      try {
+
+
+
+        await _loadAndPlay(j);
+
+
+
+        return;
+
+
+
+      } catch (_) {
+
+
+
+        _navMode = 0;
+
+
+
+      }
+
+
+
+    }
 
 
 
@@ -3140,16 +3339,99 @@ class PlayerController extends ChangeNotifier {
 
 
 
-
-
-
-
   Future<void> previous() async {
+
+
+
     _userTookOver = true;
 
 
 
     if (queue.isEmpty) return;
+
+
+
+    // 历史优先：回到上一次真正在听的歌（而非列表相邻歌）；历史走完才退回列表上一首
+
+
+
+    while (_history.isNotEmpty) {
+
+
+
+      final prv = _history.removeLast();
+
+
+
+      if (current != null && prv.id == current!.id) continue;
+
+
+
+      _navMode = 1;
+
+
+
+      var j = queue.indexWhere((s) => s.id == prv.id);
+
+
+
+      if (j < 0) {
+
+
+
+        // 换过清单后旧歌已不在队列：插回当前播放位置再播，保证回得去
+
+
+
+        queue = List.of(queue)..insert(index < 0 ? 0 : index, prv);
+
+
+
+        j = queue.indexWhere((s) => s.id == prv.id);
+
+
+
+        notifyListeners();
+
+
+
+      }
+
+
+
+      try {
+
+
+
+        await _loadAndPlay(j);
+
+
+
+        return;
+
+
+
+      } catch (_) {
+
+
+
+        _navMode = 0;
+
+
+
+      }
+
+
+
+    }
+
+
+
+    // [xmusic] 历史为空：退回列表上一首（也算 back，压前进栈，next 可原路返回）
+
+
+
+    _navMode = 1;
 
 
 
@@ -3193,6 +3475,10 @@ class PlayerController extends ChangeNotifier {
 
 
 
+    _navMode = 0;
+
+
+
     lastError = '队列内歌曲均无法播放';
 
 
@@ -3202,10 +3488,6 @@ class PlayerController extends ChangeNotifier {
 
 
   }
-
-
-
-
 
 
 
@@ -3504,6 +3786,34 @@ class PlayerController extends ChangeNotifier {
 
 
     if (i < 0 || i >= queue.length) return;
+
+
+
+    // 删除的歌不再参与历史回溯（防 previous 插回已删歌）
+
+
+
+    final removedId = queue[i].id;
+
+
+
+    _history.removeWhere((s) => s.id == removedId);
+
+
+
+    _forward.removeWhere((s) => s.id == removedId);
+
+
+
+    if (_lastPlayedSong != null && _lastPlayedSong!.id == removedId) {
+
+
+
+      _lastPlayedSong = null;
+
+
+
+    }
 
 
 
