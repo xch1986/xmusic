@@ -33,6 +33,7 @@ class _HomePageState extends State<HomePage> {
   int _qqCategoryId = 3152; // QQ歌单分类：3152流行/41摇滚/48民谣/45电子/42说唱/61古风/49纯音乐/46爵士/43R&B/47古典
   int _qqRadioGroupIdx = 0; // QQ电台分组下拉当前选中组索引
   bool _userChangedRadio = false;
+  bool _radioGroupsExpanded = false; // TV 电台分组折叠下拉展开态
   bool _userChangedCategory = false;
   static const List<Map<String, dynamic>> _qqCategories = [
     {'id': 3152, 'name': '流行'},
@@ -458,36 +459,89 @@ class _HomePageState extends State<HomePage> {
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 16),
                       child: widget.settings.tvMode
-                          // TV：小类改横向 chips（OK 大类后焦点落这里 = 进小类）
-                          ? Align(
-                              alignment: Alignment.centerLeft,
-                              child: Wrap(
-                                spacing: 8,
-                                runSpacing: 6,
-                                children: [
-                                  for (var i = 0; i < groups.length; i++)
-                                    TvFocus(
-                                      enabled: true,
-                                      focusNode: i == 0 ? _radioCatFocus : null,
-                                      onSelect: () {
-                                        if (i == gi) return;
-                                        setState(() => _qqRadioGroupIdx = i);
-                                        _saveRadioGroup(i);
-                                      },
-                                      child: ChoiceChip(
-                                        label: Text(
-                                            (groups[i]['groupName'] as String?) ??
-                                                '电台'),
-                                        selected: i == gi,
-                                        onSelected: (_) {
-                                          if (i == gi) return;
-                                          setState(() => _qqRadioGroupIdx = i);
-                                          _saveRadioGroup(i);
-                                        },
-                                      ),
+                          // TV：分组折叠下拉——默认显示当前组，点击展开全部分组，选中后收起
+                          ? Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                TvFocus(
+                                  focusNode: _radioCatFocus,
+                                  onSelect: () => setState(() =>
+                                      _radioGroupsExpanded = !_radioGroupsExpanded),
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 10, vertical: 6),
+                                    decoration: BoxDecoration(
+                                      border: Border.all(
+                                          color: Colors.grey.shade600, width: 1),
+                                      borderRadius: BorderRadius.circular(8),
                                     ),
-                                ],
-                              ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Text(
+                                          (groups[gi]['groupName'] as String?) ?? '电台',
+                                          style: const TextStyle(
+                                              fontSize: 14, fontWeight: FontWeight.w600),
+                                        ),
+                                        const SizedBox(width: 4),
+                                        Icon(
+                                          _radioGroupsExpanded
+                                              ? Icons.arrow_drop_up_rounded
+                                              : Icons.arrow_drop_down_rounded,
+                                          size: 20,
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                                if (_radioGroupsExpanded)
+                                  Container(
+                                    margin: const EdgeInsets.only(top: 4),
+                                    decoration: BoxDecoration(
+                                      border: Border.all(
+                                          color: Colors.grey.shade600, width: 1),
+                                      borderRadius: BorderRadius.circular(8),
+                                    ),
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                                      children: [
+                                        for (var i = 0; i < groups.length; i++)
+                                          TvFocus(
+                                            autofocus: i == gi,
+                                            onSelect: () {
+                                              setState(() {
+                                                _qqRadioGroupIdx = i;
+                                                _radioGroupsExpanded = false;
+                                              });
+                                              _saveRadioGroup(i);
+                                              // 收起后焦点交回触发器，遥控不会丢焦点
+                                              _radioCatFocus.requestFocus();
+                                            },
+                                            child: Container(
+                                              padding: const EdgeInsets.symmetric(
+                                                  horizontal: 12, vertical: 10),
+                                              color: i == gi
+                                                  ? Colors.blue.withValues(alpha: 0.28)
+                                                  : null,
+                                              child: Text(
+                                                (groups[i]['groupName'] as String?)
+                                                    ?? '电台',
+                                                style: TextStyle(
+                                                  fontSize: 15,
+                                                  fontWeight: i == gi
+                                                      ? FontWeight.w700
+                                                      : FontWeight.w500,
+                                                  color: i == gi
+                                                      ? Colors.blue.shade200
+                                                      : null,
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                      ],
+                                    ),
+                                  ),
+                              ],
                             )
                           : Align(
                               alignment: Alignment.centerLeft,
