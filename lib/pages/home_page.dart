@@ -1057,14 +1057,19 @@ class _HomePageState extends State<HomePage> {
         context: context,
         barrierDismissible: false,
         builder: (_) => const Center(child: CircularProgressIndicator()));
+    String? err;
     try {
-      await widget.settings.syncBlacklistPull();
-    } catch (_) {}
+      err = await widget.settings.syncBlacklistPull(force: true);
+    } catch (e) {
+      err = '$e';
+    }
     if (!mounted) return;
     Navigator.pop(context);
     final n = widget.settings.importedQqPlaylists.length;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(n > 0 ? 'NAS 恢复完成：当前 $n 个歌单' : 'NAS 恢复：未找到歌单（检查 NAS 同步设置）')));
+        content: Text(err != null
+            ? 'NAS 恢复失败：$err'
+            : (n > 0 ? 'NAS 恢复完成：当前 $n 个歌单' : 'NAS 恢复：未找到歌单（检查 NAS 备份）'))));
   }
 
   Future<void> _showIdPlaylistMenu(Map<String, String> e) async {

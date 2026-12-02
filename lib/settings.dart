@@ -1,8 +1,10 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:http/http.dart' as http;
+import 'package:http/io_client.dart';
 
 import 'subsonic.dart';
 import 'widgets.dart';
@@ -922,6 +924,48 @@ class AppSettings extends ChangeNotifier {
       'Content-Type': 'application/json',
     };
   }
+
+  /// NAS 专用 HTTP 客户端：强制 IPv4（DoH 阿里优先取 A 记录，系统 DNS 兜底），
+  /// 绕过运营商 DNS 污染与 AAAA/IPv6 黑洞（2026-12-02 根因：AAAA 记录使
+  /// 手机优先走不通的 IPv6 路径；关 NAS 的 v6 解析即通）。TLS/SNI 仍按原域名。
+  http.Client? _nasCli;
+  http.Client _nasClient() {
+    _nasCli ??= IOClient(HttpClient()..connectionFactory = _connectIpv4);
+    return _nasCli!;
+  }
+
+  static Future<ConnectionTask<Socket>> _connectIpv4(
+      Uri url, String? proxyHost, int? proxyPort) async {
+    InternetAddress? addr;
+    try {
+      final r = await http
+          .get(Uri.parse(
+              'https://dns.alidns.com/resolve?name=${url.host}&type=A'))
+          .timeout(const Duration(seconds: 6));
+      final j = jsonDecode(utf8.decode(r.bodyBytes));
+      for (final a in ((j['Answer'] as List?) ?? const [])) {
+        if ((a['type'] as num?)?.toInt() == 1) {
+          final ip = InternetAddress.tryParse((a['data'] ?? '').toString());
+          if (ip != null && ip.type == InternetAddressType.IPv4) {
+            addr = ip;
+            break;
+          }
+        }
+      }
+    } catch (_) {}
+    if (addr == null) {
+      try {
+        final list = await InternetAddress.lookup(url.host,
+            type: InternetAddressType.IPv4);
+        if (list.isNotEmpty) addr = list.first;
+      } catch (_) {}
+    }
+    if (addr == null) {
+      throw SocketException('IPv4 解析失败：${url.host}（DoH 与系统 DNS 均无 A 记录）');
+    }
+    return Socket.startConnect(addr, url.port);
+  }
+
   /// 上传黑名单 + 导入歌单到 NAS；返回 null=成功，否则为可展示的失败原因。
   Future<String?> syncBlacklistPush() async {
     if (!_syncNas) return '未开启"同步到 NAS"开关';
@@ -933,12 +977,40 @@ class AppSettings extends ChangeNotifier {
         final dir = Uri.parse(_nasUrl(''));
         final mk = http.Request('MKCOL', dir);
         mk.headers['Authorization'] = _davHeaders()['Authorization']!;
-        await mk.send().timeout(const Duration(seconds: 8));
+        await _nasClient().send(mk).timeout(const Duration(seconds: 8));
       } catch (_) {}
-      final resp = await http
+      // 防覆盖：本地为空而远端非空时保留远端（本地数据丢失时不许把 NAS 备份抹成空）
+      var blOut = _blacklist.toList();
+      var plOut = importedQqPlaylists;
+      try {
+        final rr = await _nasClient()
+            .get(url, headers: _davHeaders())
+            .timeout(const Duration(seconds: 15));
+        if (rr.statusCode == 200) {
+          final d = jsonDecode(utf8.decode(rr.bodyBytes));
+          if (d is List) {
+            if (blOut.isEmpty) blOut = d.cast<String>().toList();
+          } else if (d is Map) {
+            final rbl =
+                ((d['blacklist'] as List?) ?? const []).cast<String>().toList();
+            final rpl = ((d['qqplaylists'] as List?) ?? const [])
+                .cast<Map>()
+                .map((m) => {
+                      'id': (m['id'] ?? '').toString(),
+                      'name': (m['name'] ?? '').toString(),
+                      if (((m['cover'] ?? '') as String).isNotEmpty)
+                        'cover': (m['cover'] ?? '').toString(),
+                    })
+                .toList();
+            if (blOut.isEmpty && rbl.isNotEmpty) blOut = rbl;
+            if (plOut.isEmpty && rpl.isNotEmpty) plOut = rpl;
+          }
+        }
+      } catch (_) {}
+      final resp = await _nasClient()
           .put(url, headers: _davHeaders(), body: jsonEncode({
-            'blacklist': _blacklist.toList(),
-            'qqplaylists': importedQqPlaylists,
+            'blacklist': blOut,
+            'qqplaylists': plOut,
           }))
           .timeout(const Duration(seconds: 15));
       if (resp.statusCode < 300) return null;
@@ -953,57 +1025,62 @@ class AppSettings extends ChangeNotifier {
       return '连接失败：${e.runtimeType}（检查地址/端口/frpc 转发）';
     }
   }
-  /// 从 NAS 拉取黑名单 + 导入歌单并合并
-  Future<void> syncBlacklistPull() async {
-    if (!_syncNas || !webdavConfigured) return;
+  /// 从 NAS 拉取黑名单 + 导入歌单并合并（只增不删）。
+  /// force=true 时无视「同步到 NAS」开关（手动恢复用）；
+  /// 返回 null=成功，否则为可展示的失败原因。
+  Future<String?> syncBlacklistPull({bool force = false}) async {
+    if (!webdavConfigured) return force ? '未配置 WebDAV 地址' : null;
+    if (!force && !_syncNas) return null;
     try {
-      final resp = await http.get(
-        Uri.parse(_nasUrl('xmusic_blacklist.json')),
-        headers: {'Authorization': _davHeaders()['Authorization']!},
-      );
-      if (resp.statusCode == 200) {
-        final decoded = jsonDecode(utf8.decode(resp.bodyBytes));
-        if (decoded is List) {
-          // 旧格式：只有黑名单
-          final merged = {..._blacklist, ...decoded.cast<String>().toSet()};
-          if (merged.length != _blacklist.length) {
-            _blacklist = merged;
-            await _prefs.setStringList(_kBlacklist, _blacklist.toList());
-            notifyListeners();
-          }
-        } else if (decoded is Map) {
-          final merged =
-              {..._blacklist, ...((decoded['blacklist'] as List?) ?? const []).cast<String>().toSet()};
-          if (merged.length != _blacklist.length) {
-            _blacklist = merged;
-            await _prefs.setStringList(_kBlacklist, _blacklist.toList());
-            notifyListeners();
-          }
-          final remotePl = ((decoded['qqplaylists'] as List?) ?? const [])
-              .cast<Map>()
-              .map((m) => {
-                    'id': (m['id'] ?? '').toString(),
-                    'name': (m['name'] ?? '').toString(),
-                    if (((m['cover'] ?? '') as String).isNotEmpty)
-                      'cover': (m['cover'] ?? '').toString(),
-                  })
-              .toList();
-          var plChanged = false;
-          for (final rp in remotePl) {
-            if (rp['id']!.isEmpty) continue;
-            if (!importedQqPlaylists.any((e) => e['id'] == rp['id'])) {
-              importedQqPlaylists.add(rp);
-              plChanged = true;
-            }
-          }
-          if (plChanged) {
-            await _prefs.setStringList(_kImportedQq,
-                importedQqPlaylists.map((e) => jsonEncode(e)).toList());
-            notifyListeners();
+      final resp = await _nasClient()
+          .get(Uri.parse(_nasUrl('xmusic_blacklist.json')),
+              headers: _davHeaders())
+          .timeout(const Duration(seconds: 15));
+      if (resp.statusCode != 200) return 'NAS 返回 ${resp.statusCode}';
+      final decoded = jsonDecode(utf8.decode(resp.bodyBytes));
+      if (decoded is List) {
+        // 旧格式：只有黑名单
+        final merged = {..._blacklist, ...decoded.cast<String>().toSet()};
+        if (merged.length != _blacklist.length) {
+          _blacklist = merged;
+          await _prefs.setStringList(_kBlacklist, _blacklist.toList());
+          notifyListeners();
+        }
+      } else if (decoded is Map) {
+        final merged =
+            {..._blacklist, ...((decoded['blacklist'] as List?) ?? const []).cast<String>().toSet()};
+        if (merged.length != _blacklist.length) {
+          _blacklist = merged;
+          await _prefs.setStringList(_kBlacklist, _blacklist.toList());
+          notifyListeners();
+        }
+        final remotePl = ((decoded['qqplaylists'] as List?) ?? const [])
+            .cast<Map>()
+            .map((m) => {
+                  'id': (m['id'] ?? '').toString(),
+                  'name': (m['name'] ?? '').toString(),
+                  if (((m['cover'] ?? '') as String).isNotEmpty)
+                    'cover': (m['cover'] ?? '').toString(),
+                })
+            .toList();
+        var plChanged = false;
+        for (final rp in remotePl) {
+          if (rp['id']!.isEmpty) continue;
+          if (!importedQqPlaylists.any((e) => e['id'] == rp['id'])) {
+            importedQqPlaylists.add(rp);
+            plChanged = true;
           }
         }
+        if (plChanged) {
+          await _prefs.setStringList(_kImportedQq,
+              importedQqPlaylists.map((e) => jsonEncode(e)).toList());
+          notifyListeners();
+        }
       }
-    } catch (_) {}
+      return null;
+    } catch (e) {
+      return '拉取失败：${e.runtimeType}（检查网络/DNS/NAS 地址）';
+    }
   }
 
   Future<void> setThemeMode(AppThemeMode mode) async {
