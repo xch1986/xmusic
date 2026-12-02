@@ -169,7 +169,11 @@ class SubsonicClient {
   /// Subsonic getPlaylists 报 Connection refused errno=111。
   http.Client? _nasHttp;
   http.Client get _nasHttpOrCreate {
-    _nasHttp ??= IOClient(HttpClient()..connectionFactory = _connectIpv4);
+    // 关闭自动跟随：服务端 307 常把 /rest/... 跳成裸域名，Dart 默认跟随
+    // 5 次后抛 Redirect loop detected；改由 _getSafe 手动处理并补回路径。
+    _nasHttp ??= IOClient(HttpClient()
+      ..followRedirects = false
+      ..connectionFactory = _connectIpv4);
     return _nasHttp!;
   }
 
@@ -247,11 +251,40 @@ class SubsonicClient {
     });
   }
 
+  /// 安全 GET：手动处理 3xx，绕开服务端“307 丢路径”造成的重定向死循环。
+  /// Location 为裸域名（无路径）时补回原请求路径+查询；自环/超次抛可诊断错误。
+  Future<http.Response> _getSafe(Uri uri) async {
+    var current = uri;
+    for (var i = 0; i < 5; i++) {
+      final res = await _nasHttpOrCreate
+          .get(current)
+          .timeout(const Duration(seconds: 15));
+      final code = res.statusCode;
+      if (code != 301 && code != 302 && code != 303 &&
+          code != 307 && code != 308) {
+        return res;
+      }
+      final loc = res.headers['location'];
+      if (loc == null || loc.isEmpty) {
+        throw SubsonicException('重定向 $code 缺少 Location: $current');
+      }
+      var next = current.resolve(loc);
+      // 服务端把路径跳丢了：补回原路径与查询，避免落到 Web UI 根
+      if ((next.path.isEmpty || next.path == '/') &&
+          current.path.isNotEmpty && current.path != '/') {
+        next = next.replace(path: current.path, query: current.query);
+      }
+      if (next == current) {
+        throw SubsonicException('服务端重定向自环：$current → $loc');
+      }
+      current = next;
+    }
+    throw SubsonicException('重定向超过 5 次，最后: $current');
+  }
+
   Future<Map<String, dynamic>> _get(String method,
       [Map<String, String> extra = const {}]) async {
-    final res = await _nasHttpOrCreate
-        .get(_uri(method, extra))
-        .timeout(const Duration(seconds: 15));
+    final res = await _getSafe(_uri(method, extra));
     if (res.statusCode != 200) {
       throw SubsonicException('HTTP ${res.statusCode}');
     }
