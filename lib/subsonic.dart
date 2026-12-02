@@ -1,10 +1,8 @@
 import 'dart:convert';
 import 'dart:math';
-import 'dart:io';
 
 import 'package:crypto/crypto.dart';
 import 'package:http/http.dart' as http;
-import 'package:http/io_client.dart';
 
 import 'lyrics.dart';
 
@@ -154,70 +152,12 @@ class SubsonicClient {
     required this.username,
     required this.salt,
     required this.token,
-  }) : baseUrl = baseUrl.replaceAll(RegExp(r'/+$'), '') {
-    // 启动即解析 A 记录并缓存，供原生播放/封面 URL 使用（绕开 AAAA/IPv6 黑洞）。
-    prepareIpv4();
-  }
+  }) : baseUrl = baseUrl.replaceAll(RegExp(r'/+$'), '');
 
   final String baseUrl;
   final String username;
   final String salt;
   final String token;
-
-  /// NAS 专用 HTTP 客户端：强制 IPv4 连接，绕开域名 AAAA/IPv6 黑洞。
-  /// 2026-12-02 根因：5G 默认 DNS 返回 AAAA 后手机优先走不通的 IPv6，
-  /// Subsonic getPlaylists 报 Connection refused errno=111。
-  http.Client? _nasHttp;
-  http.Client get _nasHttpOrCreate {
-    _nasHttp ??= IOClient(HttpClient()..connectionFactory = _connectIpv4);
-    return _nasHttp!;
-  }
-
-  /// 缓存的 A 记录（IPv4 字面量）：供 streamUrl/coverUrl 生成 IP URL，
-  /// 让原生播放器与图片组件也绕开系统 DNS 的 AAAA 陷阱。
-  String? _ipv4Host;
-
-  /// 解析域名 A 记录：阿里 DoH 优先，系统 IPv4 DNS 兜底；已是 IP 则原样返回。
-  static Future<InternetAddress?> _resolveA(String host) async {
-    final direct = InternetAddress.tryParse(host);
-    if (direct != null) return direct;
-    try {
-      final r = await http
-          .get(Uri.parse('https://dns.alidns.com/resolve?name=$host&type=A'))
-          .timeout(const Duration(seconds: 6));
-      final j = jsonDecode(utf8.decode(r.bodyBytes));
-      for (final a in ((j['Answer'] as List?) ?? const [])) {
-        if ((a['type'] as num?)?.toInt() == 1) {
-          final ip = InternetAddress.tryParse((a['data'] ?? '').toString());
-          if (ip != null && ip.type == InternetAddressType.IPv4) return ip;
-        }
-      }
-    } catch (_) {}
-    try {
-      final list = await InternetAddress.lookup(host,
-          type: InternetAddressType.IPv4);
-      if (list.isNotEmpty) return list.first;
-    } catch (_) {}
-    return null;
-  }
-
-  /// HttpClient.connectionFactory：所有 NAS 连接只解析 A 记录。
-  static Future<ConnectionTask<Socket>> _connectIpv4(
-      Uri url, String? proxyHost, int? proxyPort) async {
-    final ip = await _resolveA(url.host);
-    if (ip == null) {
-      throw SocketException('IPv4 解析失败：${url.host}');
-    }
-    return Socket.startConnect(ip, url.port);
-  }
-
-  /// 缓存 NAS 域名的 IPv4 字面量；失败则保持 null（URL 回退到域名）。
-  Future<void> prepareIpv4() async {
-    final host = Uri.parse(baseUrl).host;
-    if (host.isEmpty) return;
-    final ip = await _resolveA(host);
-    if (ip != null) _ipv4Host = ip.address;
-  }
 
   static String makeToken(String password, String salt) =>
       md5.convert(utf8.encode(password + salt)).toString();
@@ -230,13 +170,7 @@ class SubsonicClient {
   }
 
   Uri _uri(String method, [Map<String, String> extra = const {}]) {
-    var base = Uri.parse(baseUrl);
-    final ip = _ipv4Host;
-    if (ip != null && base.scheme == 'http' &&
-        InternetAddress.tryParse(base.host) == null) {
-      base = base.replace(host: ip);
-    }
-    return Uri.parse('$base/rest/$method').replace(queryParameters: {
+    return Uri.parse('$baseUrl/rest/$method').replace(queryParameters: {
       'u': username,
       't': token,
       's': salt,
@@ -247,45 +181,9 @@ class SubsonicClient {
     });
   }
 
-  /// 安全 GET：手动处理 3xx，绕开服务端“307 丢路径”造成的重定向死循环。
-  /// Location 为裸域名（无路径）时补回原请求路径+查询；自环/超次抛可诊断错误。
-  Future<http.Response> _getSafe(Uri uri) async {
-    var current = uri;
-    for (var i = 0; i < 5; i++) {
-      // 用 Request 级 followRedirects=false 关掉自动跟随（package:http
-      // 的 BaseRequest 支持；HttpClient 本身没有该 setter）。
-      final req = http.Request("GET", current)..followRedirects = false;
-      final streamed = await _nasHttpOrCreate
-          .send(req)
-          .timeout(const Duration(seconds: 15));
-      final res = await http.Response.fromStream(streamed)
-          .timeout(const Duration(seconds: 15));
-      final code = res.statusCode;
-      if (code != 301 && code != 302 && code != 303 &&
-          code != 307 && code != 308) {
-        return res;
-      }
-      final loc = res.headers['location'];
-      if (loc == null || loc.isEmpty) {
-        throw SubsonicException('重定向 $code 缺少 Location: $current');
-      }
-      var next = current.resolve(loc);
-      // 服务端把路径跳丢了：补回原路径与查询，避免落到 Web UI 根
-      if ((next.path.isEmpty || next.path == '/') &&
-          current.path.isNotEmpty && current.path != '/') {
-        next = next.replace(path: current.path, query: current.query);
-      }
-      if (next == current) {
-        throw SubsonicException('服务端重定向自环：$current → $loc');
-      }
-      current = next;
-    }
-    throw SubsonicException('重定向超过 5 次，最后: $current');
-  }
-
   Future<Map<String, dynamic>> _get(String method,
       [Map<String, String> extra = const {}]) async {
-    final res = await _getSafe(_uri(method, extra));
+    final res = await http.get(_uri(method, extra));
     if (res.statusCode != 200) {
       throw SubsonicException('HTTP ${res.statusCode}');
     }
