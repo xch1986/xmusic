@@ -169,11 +169,7 @@ class SubsonicClient {
   /// Subsonic getPlaylists 报 Connection refused errno=111。
   http.Client? _nasHttp;
   http.Client get _nasHttpOrCreate {
-    // 关闭自动跟随：服务端 307 常把 /rest/... 跳成裸域名，Dart 默认跟随
-    // 5 次后抛 Redirect loop detected；改由 _getSafe 手动处理并补回路径。
-    _nasHttp ??= IOClient(HttpClient()
-      ..followRedirects = false
-      ..connectionFactory = _connectIpv4);
+    _nasHttp ??= IOClient(HttpClient()..connectionFactory = _connectIpv4);
     return _nasHttp!;
   }
 
@@ -256,8 +252,13 @@ class SubsonicClient {
   Future<http.Response> _getSafe(Uri uri) async {
     var current = uri;
     for (var i = 0; i < 5; i++) {
-      final res = await _nasHttpOrCreate
-          .get(current)
+      // 用 Request 级 followRedirects=false 关掉自动跟随（package:http
+      // 的 BaseRequest 支持；HttpClient 本身没有该 setter）。
+      final req = http.Request("GET", current)..followRedirects = false;
+      final streamed = await _nasHttpOrCreate
+          .send(req)
+          .timeout(const Duration(seconds: 15));
+      final res = await http.Response.fromStream(streamed)
           .timeout(const Duration(seconds: 15));
       final code = res.statusCode;
       if (code != 301 && code != 302 && code != 303 &&
