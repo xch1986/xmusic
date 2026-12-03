@@ -916,6 +916,23 @@ class SettingsPage extends StatelessWidget {
 
           ),
 
+          // [诊断] 实时缩放参数：锁死 1.0 字号，展示切换 TV 开关时的底层状态
+          Builder(builder: (dctx) {
+            final _dm = MediaQuery.of(dctx);
+            final _raw = _dm.textScaler.scale(14) / 14;
+            final _sz = _dm.size;
+            return MediaQuery(
+              data: _dm.copyWith(textScaler: const TextScaler.linear(1.0)),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+                child: Text(
+                  'DBG short=${_sz.shortestSide.toStringAsFixed(0)} w=${_sz.width.toStringAsFixed(0)} h=${_sz.height.toStringAsFixed(0)} scale=${_raw.toStringAsFixed(2)} tv=${settings.tvMode}',
+                  style: const TextStyle(fontSize: 11, color: Colors.orange),
+                ),
+              ),
+            );
+          }),
+
           const Divider(),
 
           // ===== 主题 =====
