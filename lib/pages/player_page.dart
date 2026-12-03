@@ -382,9 +382,8 @@ class _PlayerPageState extends State<PlayerPage> {
     final car = _carUI(context);
     final bool _landP = MediaQuery.sizeOf(context).width > MediaQuery.sizeOf(context).height;
     final double side = (_landP ? 18 : 30) * widget.settings.playerAdv('sideIcon');
-    final Color? color = widget.settings.playerLayoutIsDefault
-        ? null
-        : Theme.of(context).colorScheme.primary;
+    // 入口齿轮颜色与其他控制图标一致，非默认布局不做蓝色高亮
+    final Color? color = null;
     final void Function() onTap = () => _showPlayerLayoutPanel(context);
     if (car) {
       return TvFocus(
