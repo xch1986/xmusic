@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">LunaTV</string>
+    <string name="settings_title">LunaTV 设置</string>
+    <string name="settings_hint">填写 NAS 上 LunaTV 的访问地址，只需填一次。换网段后可在遥控器菜单键重新进入本页修改。</string>
+    <string name="settings_input_hint">例如 http://192.168.1.100:3000</string>
+    <string name="settings_save">保存并打开</string>
+    <string name="settings_cancel">取消</string>
+</resources>
