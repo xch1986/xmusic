@@ -67,7 +67,9 @@ public class MainActivity extends Activity {
         st.setUserAgentString(st.getUserAgentString() + " LunaTVShell/1.0");
 
         web.addJavascriptInterface(new JsBridge(), "Android");
-        web.setWebChromeClient(new WebChromeClient() {
+        web.setWebChromeClient(new WebChromeClient());
+
+        web.setWebViewClient(new WebViewClient() {
             @Override
             public void onPageFinished(WebView v, String url) {
                 // ArtPlayer 控件默认不是 TV 焦点友好：方向键按下时若焦点在 body，
@@ -84,9 +86,7 @@ public class MainActivity extends Activity {
                                 + "art.tabIndex=0;art.focus();}"
                                 + "}},true);})();", null);
             }
-        });
 
-        web.setWebViewClient(new WebViewClient() {
             @Override
             public void onReceivedError(WebView v, WebResourceRequest req, WebResourceError err) {
                 if (req != null && req.isForMainFrame()) {
