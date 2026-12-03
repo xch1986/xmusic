@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">LunaTV TV</string>
+    <string name="login_title">连接设置</string>
+    <string name="search_title">搜索</string>
+    <string name="player_title">播放</string>
+</resources>
