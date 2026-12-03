@@ -1,6 +1,5 @@
 package com.xch1986.lunatv_native
 
-import android.app.Activity
 import android.content.Intent
 import android.os.Bundle
 import android.view.View
@@ -8,13 +7,12 @@ import android.widget.Button
 import android.widget.EditText
 import android.widget.TextView
 import android.widget.Toast
-import androidx.lifecycle.lifecycleScope
 import com.xch1986.lunatv_native.api.LunaApi
 import com.xch1986.lunatv_native.api.Store
 import kotlinx.coroutines.launch
 
 /** 首次配置：NAS 地址 + 账号密码，登录成功后进首页。 */
-class LoginActivity : Activity() {
+class LoginActivity : BaseActivity() {
     private lateinit var store: Store
     private lateinit var api: LunaApi
     private lateinit var urlEdit: EditText
@@ -72,7 +70,7 @@ class LoginActivity : Activity() {
         status.text = "正在连接 $base ..."
         btn.isEnabled = false
 
-        lifecycleScope.launch {
+        scope.launch {
             try {
                 api.login(user, pass)
                 store.baseUrl = base

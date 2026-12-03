@@ -1,6 +1,5 @@
 package com.xch1986.lunatv_native
 
-import android.app.Activity
 import android.content.Intent
 import android.os.Bundle
 import android.view.KeyEvent
@@ -9,7 +8,6 @@ import android.widget.Button
 import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
-import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.xch1986.lunatv_native.api.LunaApi
@@ -19,7 +17,7 @@ import com.xch1986.lunatv_native.ui.MediaAdapter
 import kotlinx.coroutines.launch
 
 /** 首页：电影/电视剧推荐 + 搜索入口 + 继续观看。 */
-class MainActivity : Activity() {
+class MainActivity : BaseActivity() {
     private lateinit var store: Store
     private lateinit var api: LunaApi
     private lateinit var rowMovie: RecyclerView
@@ -80,7 +78,7 @@ class MainActivity : Activity() {
     private fun load() {
         progress.visibility = View.VISIBLE
         hint.visibility = View.GONE
-        lifecycleScope.launch {
+        scope.launch {
             var ok = 0
             val errs = mutableListOf<String>()
             try {

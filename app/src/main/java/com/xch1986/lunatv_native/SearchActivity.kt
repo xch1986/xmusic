@@ -1,6 +1,5 @@
 package com.xch1986.lunatv_native
 
-import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
@@ -9,7 +8,6 @@ import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.*
-import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.xch1986.lunatv_native.api.LunaApi
@@ -19,7 +17,7 @@ import com.xch1986.lunatv_native.ui.MediaAdapter
 import kotlinx.coroutines.launch
 
 /** 搜索页：从首页点片名进入时预填并自动搜索；也可手动输入。 */
-class SearchActivity : Activity() {
+class SearchActivity : BaseActivity() {
     private lateinit var api: LunaApi
     private lateinit var edit: EditText
     private lateinit var btn: Button
@@ -75,7 +73,7 @@ class SearchActivity : Activity() {
         hint.text = ""
         btn.isEnabled = false
 
-        lifecycleScope.launch {
+        scope.launch {
             try {
                 val resp = api.search(q)
                 results = resp.results

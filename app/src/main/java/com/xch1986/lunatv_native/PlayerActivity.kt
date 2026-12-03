@@ -1,6 +1,5 @@
 package com.xch1986.lunatv_native
 
-import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
@@ -8,7 +7,6 @@ import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.*
-import androidx.lifecycle.lifecycleScope
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
@@ -21,7 +19,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** 播放器：原生 Media3 + 选集侧栏 + 播放进度同步。 */
-class PlayerActivity : Activity() {
+class PlayerActivity : BaseActivity() {
     private lateinit var api: LunaApi
     private lateinit var player: ExoPlayer
     private lateinit var playerView: PlayerView
@@ -192,7 +190,7 @@ class PlayerActivity : Activity() {
             search_title = searchTitle
         )
         val key = "$source+$videoId"
-        saveJob = lifecycleScope.launch {
+        saveJob = scope.launch {
             try {
                 api.savePlayRecord(key, record)
             } catch (e: Exception) {
@@ -202,7 +200,7 @@ class PlayerActivity : Activity() {
     }
 
     private fun startProgressSaver() {
-        lifecycleScope.launch {
+        scope.launch {
             while (true) {
                 delay(5000)
                 if (player.isPlaying) saveProgress()
