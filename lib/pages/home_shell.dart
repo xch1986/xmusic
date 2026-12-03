@@ -514,8 +514,8 @@ class _HomeShellState extends State<HomeShell> {
           // 在设置 →「车机顶部避让」里按实机调大即可，无需重新构建。
 
           top: carTopInsetOf(context, widget.settings),
-          left: widget.settings.tvMode ? tvSafeInsetOf(context) : 0.0,
-          right: widget.settings.tvMode ? tvSafeInsetOf(context) : 0.0,
+          left: 0.0,
+          right: 0.0,
 
         ),
 

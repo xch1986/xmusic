@@ -386,7 +386,7 @@ class _HomePageState extends State<HomePage> {
           children: [
             Padding(
               padding: EdgeInsets.only(
-                top: mq.viewPadding.top + ((carLand || widget.settings.tvMode) ? 8 : widget.settings.carTopInset),
+                top: mq.viewPadding.top + (carLand ? 8 : widget.settings.carTopInset),
                 left: 8,
                 right: 8,
               ),

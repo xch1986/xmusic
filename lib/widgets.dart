@@ -253,7 +253,7 @@ class _SongTileState extends State<SongTile> {
             client: widget.client,
             coverId: widget.song.coverArt,
             coverUrl: widget.song.coverUrl,
-            size: widget.tvMode ? 56 : (c ? 40 : 44),
+            size: c ? 40 : 44,
             radius: 8,
             requestSize: 120,
           ),
