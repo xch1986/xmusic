@@ -22,11 +22,6 @@ jobs:
           unzip -q /tmp/gradle-8.13-bin.zip -d /opt/gradle
           echo "/opt/gradle/gradle-8.13/bin" >> "$GITHUB_PATH"
 
-      - name: Install Android SDK components
-        run: |
-          yes | sdkmanager --licenses > /dev/null 2>&1 || true
-          sdkmanager "platforms;android-35" "build-tools;35.0.0"
-
       - name: Stamp version
         run: |
           sed -i "s/versionCode = 1/versionCode = ${{ github.run_number }}/" app/build.gradle.kts
