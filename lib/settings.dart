@@ -1124,11 +1124,6 @@ double carBottomInsetOf(BuildContext context, AppSettings settings) {
   final mq = MediaQuery.of(context);
   final isCarScreen = mq.size.shortestSide >= 480;
   final isLandscape = mq.size.width > mq.size.height;
-  // TV 模式：与车机横屏同策略，取系统 viewPadding 与设置避让值的较大者
-  if (settings.tvMode) {
-    final s = mq.viewPadding.bottom;
-    return s > settings.carBottomInset ? s : settings.carBottomInset;
-  }
   if (!isCarScreen || !isLandscape) return mq.padding.bottom;
   final sys = mq.viewPadding.bottom;
   return sys > settings.carBottomInset ? sys : settings.carBottomInset;
@@ -1152,8 +1147,6 @@ double carTopInsetOf(BuildContext context, AppSettings settings) {
   final mq = MediaQuery.of(context);
   final isCarScreen = mq.size.shortestSide >= 480;
   final isLandscape = mq.size.width > mq.size.height;
-  // TV 模式：顶部用设置里的可调避让值（与车机横屏同源）
-  if (settings.tvMode) return settings.carTopInset;
   if (!isCarScreen || !isLandscape) return 0.0;
   return settings.carTopInset;
 }
