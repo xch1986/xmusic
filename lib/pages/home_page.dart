@@ -2197,6 +2197,7 @@ class _PlaylistDetailState extends State<_PlaylistDetail> {
     final coverUrl = widget.coverUrl;
     final error = widget.error;
     final onRetry = widget.onRetry;
+    final mq = MediaQuery.of(context);
     // 背景封面：列表第一首有封面歌曲优先，入口封面兜底。
     // QQ 封面 URL 带尺寸段（T002R80x80 等），小封面全屏模糊后颜色极淡、观感接近纯白，
     // 统一放大到 T002R500x500，保证模糊背景颜色明显（与音乐库当前歌曲大封面观感一致）。
@@ -2232,15 +2233,41 @@ class _PlaylistDetailState extends State<_PlaylistDetail> {
             child: Scaffold(
         backgroundColor: Colors.transparent,
       appBar: AppBar(
+        toolbarHeight: 0.0,
+        primary: false,
         backgroundColor: Colors.transparent,
-        title: Text(title),
-        toolbarHeight: MediaQuery.of(context).size.width >
-                MediaQuery.of(context).size.height
-            ? 44
-            : kToolbarHeight,
       ),
       body: Column(
         children: [
+          Padding(
+            padding: EdgeInsets.only(
+              top: mq.viewPadding.top,
+              left: 8,
+              right: 8,
+            ),
+            child: SizedBox(
+              height: 44,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  IconButton(
+                    icon: const Icon(Icons.arrow_back),
+                    visualDensity: VisualDensity.compact,
+                    onPressed: () => Navigator.of(context).pop(),
+                  ),
+                  const SizedBox(width: 4),
+                  Expanded(
+                    child: Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
           Expanded(
             child: Column(
               children: [
