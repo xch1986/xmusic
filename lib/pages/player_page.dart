@@ -148,8 +148,6 @@ class _PlayerPageState extends State<PlayerPage> {
                 _layoutSlider('封面大小', s.playerCoverScale, 0.5, 2.0,
                     s.setPlayerCoverScale, ctx, def: AppSettings.defaultCoverScale),
                 _groupTitle('歌词'),
-                _layoutSlider('歌词字号', s.playerLyricFontScale, 0.2, 4.0,
-                    s.setPlayerLyricFontScale, ctx, def: AppSettings.defaultLyricFontScale),
                 _layoutSlider('歌词行距', s.playerLyricLineScale, 0.5, 2.0,
                     s.setPlayerLyricLineScale, ctx, def: AppSettings.defaultLyricLineScale),
                 _advSlider('歌词左右边距', 'lyricMargin', ctx, s),
@@ -1673,12 +1671,10 @@ class _LyricsViewState extends State<LyricsView> {
         final i = widget.lyrics.indexAt(pos);
         if (i != _current) {
           setState(() => _current = i);
-          // 已唱行折叠为零高后布局才稳定：等本帧结束再定位，且用 jump
-          //（jumpTo 走 anchor 定位与几何无关）。此前 _follow() 的 scrollTo
-          // 按折叠前旧几何算偏移——重进播放页时当前行卡到歌词区顶部、
-          // 叠到溢出的封面图上；拖滑块走的 jump 路径则一直正确。
+          // 切句走平滑滚动，让句与句过渡连贯；在 postFrame 定位，
+          // 此时已唱行已折叠为零高、几何稳定，scrollTo 不会算错偏移。
           WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (mounted) _follow(jump: true);
+            if (mounted) _follow();
           });
         }
       });
@@ -1787,7 +1783,7 @@ class _LyricsViewState extends State<LyricsView> {
                                     : Color(AppSettings.lyricFutureDefault))),
                       ),
                         child: Text(line.text.isEmpty ? '♪' : line.text,
-                          textAlign: widget.alignRight ? TextAlign.right : TextAlign.left),
+                          textAlign: TextAlign.center),
                     ),
                 );
               },

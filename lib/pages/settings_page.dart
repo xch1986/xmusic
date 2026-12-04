@@ -1111,7 +1111,7 @@ class SettingsPage extends StatelessWidget {
 
             leading: const Icon(Icons.cloud_download_outlined),
 
-            title: const Text('NAS'),
+            title: const Text('WebDAV'),
 
             subtitle: Text(settings.webdavConfigured ? settings.webdavUrl : '未配置'),
 
@@ -1119,6 +1119,31 @@ class SettingsPage extends StatelessWidget {
 
           ),
 
+          ListTile(
+
+            leading: const Icon(Icons.dns_rounded),
+
+            title: const Text('Navidrome 服务器'),
+
+            subtitle: Text(settings.hasLogin ? '${settings.username}@${settings.serverUrl}' : '未登录'),
+
+            onTap: () {
+
+              Navigator.of(context).push(
+
+                MaterialPageRoute(builder: (_) => LoginPage(settings: settings)),
+
+              );
+
+            },
+
+            trailing: settings.hasLogin
+
+                ? TextButton(onPressed: () => settings.clearLogin(), child: const Text('退出'))
+
+                : const Icon(Icons.chevron_right),
+
+          ),
           ListTile(
 
             leading: const Icon(Icons.cast_connected_rounded),
@@ -1191,86 +1216,6 @@ class SettingsPage extends StatelessWidget {
 
           ),
 
-          _WebConfigSection(settings: settings),
-
-          // ===== 睡前模式 =====
-
-          SwitchListTile(
-
-            secondary: const Icon(Icons.bedtime_rounded),
-
-            title: const Text('睡前模式'),
-
-            subtitle: Text(settings.sleepEnabled
-
-                ? '${settings.sleepMinutes} 分钟后自动停止${settings.sleepFade ? '，音量渐弱' : ''}'
-
-                : '定时自动停止播放（10~90 分钟可设）'),
-
-            value: settings.sleepEnabled,
-
-            onChanged: (v) => settings.setSleepEnabled(v),
-
-          ),
-
-          if (settings.sleepEnabled) ...[
-
-            Padding(
-
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-
-              child: Row(
-
-                children: [
-
-                  const Icon(Icons.timer_outlined, size: 20),
-
-                  Expanded(
-
-                    child: _tvSlider(
-
-                      min: 10,
-
-                      max: 90,
-
-                      divisions: 16,
-
-                      value: settings.sleepMinutes.toDouble(),
-
-                      label: '${settings.sleepMinutes} 分钟',
-
-                      onChanged: (v) => settings.setSleepMinutes(v.round()),
-
-                    ),
-
-                  ),
-
-                  Text('${settings.sleepMinutes} 分钟',
-
-                      style: Theme.of(context).textTheme.bodySmall),
-
-                ],
-
-              ),
-
-            ),
-
-            SwitchListTile(
-
-              secondary: const Icon(Icons.volume_down_rounded),
-
-              title: const Text('结束前渐弱音量'),
-
-              subtitle: const Text('从一半时间开始逐渐降低音量，到点正好静音并停止'),
-
-              value: settings.sleepFade,
-
-              onChanged: (v) => settings.setSleepFade(v),
-
-            ),
-
-          ],
-
           // ===== 车机适配 =====
 
           const Divider(),
@@ -1281,31 +1226,6 @@ class SettingsPage extends StatelessWidget {
 
           _sectionTitle(theme, '源'),
 
-          ListTile(
-
-            leading: const Icon(Icons.dns_rounded),
-
-            title: const Text('Navidrome 服务器'),
-
-            subtitle: Text(settings.hasLogin ? '${settings.username}@${settings.serverUrl}' : '未登录'),
-
-            onTap: () {
-
-              Navigator.of(context).push(
-
-                MaterialPageRoute(builder: (_) => LoginPage(settings: settings)),
-
-              );
-
-            },
-
-            trailing: settings.hasLogin
-
-                ? TextButton(onPressed: () => settings.clearLogin(), child: const Text('退出'))
-
-                : const Icon(Icons.chevron_right),
-
-          ),
 
           ListTile(
 
@@ -1886,87 +1806,6 @@ class SettingsPage extends StatelessWidget {
 }
 
 
-
-/// Web 配置区块：手机浏览器访问 http://<IP>:8765 填写配置。
-class _WebConfigSection extends StatefulWidget {
-  const _WebConfigSection({required this.settings});
-  final AppSettings settings;
-  @override
-  State<_WebConfigSection> createState() => _WebConfigSectionState();
-}
-
-class _WebConfigSectionState extends State<_WebConfigSection> {
-  late final WebConfigServer _server;
-  bool _running = false;
-  String _url = '';
-
-  @override
-  void initState() {
-    super.initState();
-    _server = WebConfigServer(settings: widget.settings);
-  }
-
-  @override
-  void dispose() {
-    _server.stop();
-    super.dispose();
-  }
-
-  Future<void> _toggle(bool on) async {
-    if (on) {
-      try {
-        final url = await _server.start();
-        if (mounted) setState(() { _running = true; _url = url; });
-      } catch (e) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('启动失败: $e')),
-          );
-        }
-      }
-    } else {
-      _server.stop();
-      if (mounted) setState(() { _running = false; _url = ''; });
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(children: [
-      ListTile(
-        leading: const Icon(Icons.wifi_tethering_rounded),
-        title: const Text('Web 配置（手机浏览器填写）'),
-        subtitle: Text(_running ? _url : '启动后手机访问下方地址填写配置'),
-        trailing: Switch(value: _running, onChanged: _toggle),
-      ),
-      if (_running && _url.isNotEmpty) ...[
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-          child: SelectableText(
-            _url,
-            style: TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w700,
-              color: Theme.of(context).colorScheme.primary,
-            ),
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(12),
-            child: Image.network(
-              'https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${Uri.encodeComponent(_url)}',
-              width: 180,
-              height: 180,
-              errorBuilder: (_, __, ___) => const Icon(Icons.qr_code_2_rounded, size: 180),
-            ),
-          ),
-        ),
-      ],
-    ]);
-  }
-}
 
 /// 纯 Dart 目录浏览器：无需额外插件，配合“所有文件访问”权限使用。
 

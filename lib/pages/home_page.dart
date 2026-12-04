@@ -458,119 +458,133 @@ class _HomePageState extends State<HomePage> {
                   children: [
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 16),
-                      child: widget.settings.tvMode
-                          // TV：分组折叠下拉——默认显示当前组，点击展开全部分组，选中后收起
-                          ? Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 4,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              for (var i = 0; i < (groups.length > 5 ? 5 : groups.length); i++)
+                                TvFocus(
+                                  onSelect: () {
+                                    if (i != gi) {
+                                      setState(() => _qqRadioGroupIdx = i);
+                                      _saveRadioGroup(i);
+                                    }
+                                  },
+                                  child: ChoiceChip(
+                                    label: Text(
+                                      (groups[i]['groupName'] as String?) ?? '电台',
+                                      style: const TextStyle(fontSize: 13),
+                                    ),
+                                    selected: i == gi,
+                                    visualDensity: VisualDensity.compact,
+                                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                    onSelected: (_) {
+                                      if (i == gi) return;
+                                      setState(() => _qqRadioGroupIdx = i);
+                                      _saveRadioGroup(i);
+                                    },
+                                  ),
+                                ),
+                              if (groups.length > 5)
                                 TvFocus(
                                   focusNode: _radioCatFocus,
                                   onSelect: () => setState(() =>
                                       _radioGroupsExpanded = !_radioGroupsExpanded),
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(
-                                        horizontal: 10, vertical: 6),
-                                    decoration: BoxDecoration(
-                                      border: Border.all(
-                                          color: Colors.grey.shade600, width: 1),
-                                      borderRadius: BorderRadius.circular(8),
-                                    ),
-                                    child: Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Text(
-                                          (groups[gi]['groupName'] as String?) ?? '电台',
-                                          style: const TextStyle(
-                                              fontSize: 14, fontWeight: FontWeight.w600),
-                                        ),
-                                        const SizedBox(width: 4),
-                                        Icon(
-                                          _radioGroupsExpanded
-                                              ? Icons.arrow_drop_up_rounded
-                                              : Icons.arrow_drop_down_rounded,
-                                          size: 20,
-                                        ),
-                                      ],
+                                  child: InkWell(
+                                    onTap: () => setState(() =>
+                                        _radioGroupsExpanded = !_radioGroupsExpanded),
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 10, vertical: 6),
+                                      decoration: BoxDecoration(
+                                        border: Border.all(
+                                            color: Colors.grey.shade600, width: 1),
+                                        borderRadius: BorderRadius.circular(18),
+                                      ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          const Text('更多',
+                                              style: TextStyle(fontSize: 13)),
+                                          Icon(
+                                            _radioGroupsExpanded
+                                                ? Icons.arrow_drop_up_rounded
+                                                : Icons.arrow_drop_down_rounded,
+                                            size: 18,
+                                          ),
+                                        ],
+                                      ),
                                     ),
                                   ),
                                 ),
-                                if (_radioGroupsExpanded)
-                                  Container(
-                                    margin: const EdgeInsets.only(top: 4),
-                                    decoration: BoxDecoration(
-                                      border: Border.all(
-                                          color: Colors.grey.shade600, width: 1),
-                                      borderRadius: BorderRadius.circular(8),
-                                    ),
-                                    child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                                      children: [
-                                        for (var i = 0; i < groups.length; i++)
-                                          TvFocus(
-                                            autofocus: i == gi,
-                                            onSelect: () {
-                                              setState(() {
-                                                _qqRadioGroupIdx = i;
-                                                _radioGroupsExpanded = false;
-                                              });
-                                              _saveRadioGroup(i);
-                                              // 收起后焦点交回触发器，遥控不会丢焦点
-                                              _radioCatFocus.requestFocus();
-                                            },
-                                            child: Container(
-                                              padding: const EdgeInsets.symmetric(
-                                                  horizontal: 12, vertical: 10),
+                            ],
+                          ),
+                          if (_radioGroupsExpanded && groups.length > 5)
+                            Container(
+                              margin: const EdgeInsets.only(top: 4),
+                              decoration: BoxDecoration(
+                                border: Border.all(
+                                    color: Colors.grey.shade600, width: 1),
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  for (var i = 0; i < groups.length; i++)
+                                    TvFocus(
+                                      autofocus: i == 5,
+                                      onSelect: () {
+                                        setState(() {
+                                          _qqRadioGroupIdx = i;
+                                          _radioGroupsExpanded = false;
+                                        });
+                                        _saveRadioGroup(i);
+                                        _radioCatFocus.requestFocus();
+                                      },
+                                      child: InkWell(
+                                        onTap: () {
+                                          setState(() {
+                                            _qqRadioGroupIdx = i;
+                                            _radioGroupsExpanded = false;
+                                          });
+                                          _saveRadioGroup(i);
+                                        },
+                                        child: Container(
+                                          padding: const EdgeInsets.symmetric(
+                                              horizontal: 12, vertical: 10),
+                                          color: i == gi
+                                              ? Theme.of(context)
+                                                  .colorScheme
+                                                  .primary
+                                                  .withValues(alpha: 0.28)
+                                              : null,
+                                          child: Text(
+                                            (groups[i]['groupName'] as String?)
+                                                ?? '电台',
+                                            style: TextStyle(
+                                              fontSize: 15,
+                                              fontWeight: i == gi
+                                                  ? FontWeight.w700
+                                                  : FontWeight.w500,
                                               color: i == gi
-                                                  ? Colors.blue.withValues(alpha: 0.28)
+                                                  ? Theme.of(context)
+                                                      .colorScheme
+                                                      .primary
                                                   : null,
-                                              child: Text(
-                                                (groups[i]['groupName'] as String?)
-                                                    ?? '电台',
-                                                style: TextStyle(
-                                                  fontSize: 15,
-                                                  fontWeight: i == gi
-                                                      ? FontWeight.w700
-                                                      : FontWeight.w500,
-                                                  color: i == gi
-                                                      ? Colors.blue.shade200
-                                                      : null,
-                                                ),
-                                              ),
                                             ),
                                           ),
-                                      ],
-                                    ),
-                                  ),
-                              ],
-                            )
-                          : Align(
-                              alignment: Alignment.centerLeft,
-                              child: DropdownButtonHideUnderline(
-                                child: DropdownButton<int>(
-                                  value: gi,
-                                  borderRadius: BorderRadius.circular(10),
-                                  isDense: true,
-                                  icon: const Icon(Icons.arrow_drop_down_rounded),
-                                  items: [
-                                    for (var i = 0; i < groups.length; i++)
-                                      DropdownMenuItem<int>(
-                                        value: i,
-                                        child: Text(
-                                            ((groups[i]['groupName'] as String?) ??
-                                                '电台'),
-                                            style: const TextStyle(
-                                                fontSize: 14,
-                                                fontWeight: FontWeight.w600)),
+                                        ),
                                       ),
-                                  ],
-                                  onChanged: (v) {
-                                    if (v == null || v == gi) return;
-                                    setState(() => _qqRadioGroupIdx = v);
-                                    _saveRadioGroup(v);
-                                  },
-                                ),
+                                    ),
+                                ],
                               ),
                             ),
+                        ],
+                      ),
                     ),
                     const SizedBox(height: 8),
                     GridView(
