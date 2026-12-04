@@ -76,6 +76,8 @@ class _ArtistPageState extends State<ArtistPage> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final mq = MediaQuery.of(context);
+    final carLand = mq.size.shortestSide >= 480 && mq.size.width > mq.size.height;
     return BigScreenText(
       child: AnnotatedRegion<SystemUiOverlayStyle>(
         // 状态栏透明+图标颜色跟随主题：避免深色主题下状态栏变黑（AnnotatedRegion 双保险）
@@ -92,10 +94,40 @@ class _ArtistPageState extends State<ArtistPage> {
           // [xmusic] 2026-09-28 透明背景：透出全局封面玻璃背景（与首页歌单详情等统一）
           backgroundColor: Colors.transparent,
           appBar: AppBar(
-            backgroundColor: Colors.transparent,
-            title: Text(widget.artist.name)),
+            toolbarHeight: 0.0,
+            primary: false,
+            backgroundColor: Colors.transparent),
           body: Column(
         children: [
+          Padding(
+            padding: EdgeInsets.only(
+              top: mq.viewPadding.top + (carLand ? 8 : widget.settings.carTopInset),
+              left: 8,
+              right: 8,
+            ),
+            child: SizedBox(
+              height: 44,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  IconButton(
+                    icon: const Icon(Icons.arrow_back),
+                    visualDensity: VisualDensity.compact,
+                    onPressed: () => Navigator.of(context).pop(),
+                  ),
+                  const SizedBox(width: 4),
+                  Expanded(
+                    child: Text(
+                      widget.artist.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
           Expanded(
             child: FutureBuilder<List<Album>>(
               future: _future,
