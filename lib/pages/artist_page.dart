@@ -101,7 +101,7 @@ class _ArtistPageState extends State<ArtistPage> {
         children: [
           Padding(
             padding: EdgeInsets.only(
-              top: mq.viewPadding.top + (carLand ? 8 : widget.settings.carTopInset),
+              top: mq.viewPadding.top,
               left: 8,
               right: 8,
             ),
@@ -228,9 +228,18 @@ class _ArtistPageState extends State<ArtistPage> {
             ),
           ),
           // 迷你播放条放 body 底部而非 bottomNavigationBar（0.2.x 修复回归）
-          MiniPlayer(
-            settings: widget.settings,
-            controller: widget.controller,
+          MediaQuery(
+            data: mq.copyWith(
+              textScaler: TextScaler.linear(
+                mq.size.width > mq.size.height
+                    ? 1.0
+                    : (mq.size.shortestSide >= 480 ? 1.25 : 1.0),
+              ),
+            ),
+            child: MiniPlayer(
+              settings: widget.settings,
+              controller: widget.controller,
+            ),
           ),
         ],
       )),

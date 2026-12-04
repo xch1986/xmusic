@@ -34,6 +34,7 @@ class _HomePageState extends State<HomePage> {
   int _qqRadioGroupIdx = 0; // QQ电台分组下拉当前选中组索引
   bool _userChangedRadio = false;
   bool _radioGroupsExpanded = false; // TV 电台分组折叠下拉展开态
+  bool _playlistCatsExpanded = false; // QQ歌单分类"更多"展开态
   bool _userChangedCategory = false;
   static const List<Map<String, dynamic>> _qqCategories = [
     {'id': 3152, 'name': '流行'},
@@ -625,80 +626,133 @@ class _HomePageState extends State<HomePage> {
                     padding: const EdgeInsets.only(bottom: 24),
                     children: [
             // QQ 精选歌单（用户强烈要求；硬编码 dissid，点进才拉歌曲）
-            // QQ歌单分类切换（歌单广场）：下拉菜单选择分类
+            // QQ歌单分类切换（歌单广场）：横排 N(横5竖4)+更多下拉, 与电台一致
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: widget.settings.tvMode
-                  // TV：小类改横向 chips（OK 大类后焦点落这里 = 进小类）
-                  ? Align(
-                      alignment: Alignment.centerLeft,
-                      child: Wrap(
-                        spacing: 8,
-                        runSpacing: 6,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 4,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      for (var i = 0;
+                          i < (mq.size.width > mq.size.height
+                              ? (_qqCategories.length > 5 ? 5 : _qqCategories.length)
+                              : (_qqCategories.length > 4 ? 4 : _qqCategories.length));
+                          i++)
+                        TvFocus(
+                          enabled: true,
+                          onSelect: () {
+                            final v = _qqCategories[i]['id'] as int;
+                            if (v == _qqCategoryId) return;
+                            setState(() => _qqCategoryId = v);
+                            _qqPlaylists = widget.controller.external.qqPlaylists(categoryId: v);
+                            _saveCategory(v);
+                          },
+                          child: ChoiceChip(
+                            label: Text('${_qqCategories[i]['name']}'),
+                            selected: _qqCategories[i]['id'] == _qqCategoryId,
+                            visualDensity: VisualDensity.compact,
+                            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            onSelected: (_) {
+                              final v = _qqCategories[i]['id'] as int;
+                              if (v == _qqCategoryId) return;
+                              setState(() => _qqCategoryId = v);
+                              _qqPlaylists = widget.controller.external.qqPlaylists(categoryId: v);
+                              _saveCategory(v);
+                            },
+                          ),
+                        ),
+                      if (_qqCategories.length >
+                          (mq.size.width > mq.size.height ? 5 : 4))
+                        TvFocus(
+                          focusNode: _playlistCatFocus,
+                          onSelect: () => setState(() =>
+                              _playlistCatsExpanded = !_playlistCatsExpanded),
+                          child: InkWell(
+                            onTap: () => setState(() =>
+                                _playlistCatsExpanded = !_playlistCatsExpanded),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 10, vertical: 6),
+                              decoration: BoxDecoration(
+                                border: Border.all(
+                                    color: Colors.grey.shade600, width: 1),
+                                borderRadius: BorderRadius.circular(18),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Text('更多', style: TextStyle(fontSize: 13)),
+                                  Icon(
+                                    _playlistCatsExpanded
+                                        ? Icons.arrow_drop_up_rounded
+                                        : Icons.arrow_drop_down_rounded,
+                                    size: 18,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                  if (_playlistCatsExpanded &&
+                      _qqCategories.length >
+                          (mq.size.width > mq.size.height ? 5 : 4))
+                    Container(
+                      margin: const EdgeInsets.only(top: 4),
+                      decoration: BoxDecoration(
+                        border: Border.all(color: Colors.grey.shade600, width: 1),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           for (final c in _qqCategories)
                             TvFocus(
-                              enabled: true,
-                              focusNode: c['id'] == _qqCategories.first['id']
-                                  ? _playlistCatFocus
-                                  : null,
                               onSelect: () {
                                 final v = c['id'] as int;
-                                if (v == _qqCategoryId) return;
                                 setState(() {
                                   _qqCategoryId = v;
-                                  _qqPlaylists = widget.controller.external
-                                      .qqPlaylists(categoryId: v);
+                                  _playlistCatsExpanded = false;
                                 });
+                                _qqPlaylists = widget.controller.external
+                                    .qqPlaylists(categoryId: v);
                                 _saveCategory(v);
+                                _playlistCatFocus.requestFocus();
                               },
-                              child: ChoiceChip(
-                                label: Text('${c['name']}'),
-                                selected: c['id'] == _qqCategoryId,
-                                onSelected: (_) {
+                              child: InkWell(
+                                onTap: () {
                                   final v = c['id'] as int;
-                                  if (v == _qqCategoryId) return;
                                   setState(() {
                                     _qqCategoryId = v;
-                                    _qqPlaylists = widget.controller.external
-                                        .qqPlaylists(categoryId: v);
+                                    _playlistCatsExpanded = false;
                                   });
+                                  _qqPlaylists = widget.controller.external
+                                      .qqPlaylists(categoryId: v);
                                   _saveCategory(v);
                                 },
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 12, vertical: 10),
+                                  color: c['id'] == _qqCategoryId
+                                      ? Theme.of(context)
+                                          .colorScheme
+                                          .primaryContainer
+                                      : null,
+                                  child: Text('${c['name']}',
+                                      style: const TextStyle(fontSize: 14)),
+                                ),
                               ),
                             ),
                         ],
                       ),
-                    )
-                  : Align(
-                      alignment: Alignment.centerLeft,
-                      child: DropdownButtonHideUnderline(
-                        child: DropdownButton<int>(
-                          value: _qqCategoryId,
-                          borderRadius: BorderRadius.circular(10),
-                          isDense: true,
-                          icon: const Icon(Icons.arrow_drop_down_rounded),
-                          items: [
-                            for (final c in _qqCategories)
-                              DropdownMenuItem<int>(
-                                value: c['id'] as int,
-                                child: Text('${c['name']}',
-                                    style: const TextStyle(
-                                        fontSize: 14, fontWeight: FontWeight.w600)),
-                              ),
-                          ],
-                          onChanged: (v) {
-                            if (v == null || v == _qqCategoryId) return;
-                            setState(() {
-                              _qqCategoryId = v;
-                              _qqPlaylists = widget.controller.external
-                                  .qqPlaylists(categoryId: v);
-                            });
-                            _saveCategory(v);
-                          },
-                        ),
-                      ),
                     ),
+                ],
+              ),
             ),
             FutureBuilder<List<Map<String, dynamic>>>(
               future: _qqPlaylists,
