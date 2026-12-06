@@ -1208,7 +1208,27 @@ class PlayerController extends ChangeNotifier {
 
 
 
-      if (hit == null || (hit.coverUrl ?? '').isEmpty) return;
+      var cover = hit?.coverUrl ?? '';
+
+
+
+      // [xmusic v0.4.462] 网易云搜索已不返回封面：用酷狗按歌名+歌手补图兜底。
+
+
+
+      if (cover.isEmpty) {
+
+
+
+        cover = await external.kugouSearchCover('${s.title} ${s.artist}') ?? '';
+
+
+
+      }
+
+
+
+      if (cover.isEmpty) return;
 
 
 
@@ -1260,7 +1280,7 @@ class PlayerController extends ChangeNotifier {
 
 
 
-        coverUrl: hit.coverUrl,
+        coverUrl: cover,
 
 
 
@@ -2663,11 +2683,7 @@ class PlayerController extends ChangeNotifier {
 
 
 
-        // 用歌曲自己的音源查歌词；仅网易云源在无歌词时回退网易云
-
-
-
-        // （其他音源的ID与网易云不一致，回退也是空查，反而拖慢刷新）
+        // [xmusic v0.4.462] 聚合 API 常 503：按本源取词后，失败则按歌名+歌手搜网易云直连歌词。
 
 
 
@@ -2675,11 +2691,39 @@ class PlayerController extends ChangeNotifier {
 
 
 
-        if (src == 'netease' && (result == null || result.lines.isEmpty)) {
+        if (result == null || result.lines.isEmpty) {
 
 
 
-          result = await external.lyricFor(s.id, source: 'netease');
+          try {
+
+
+
+            final kw = '${s.title} ${s.artist}';
+
+
+
+            final hits = await external.searchNeteaseDirect(kw, limit: 3);
+
+
+
+            for (final cand in hits) {
+
+
+
+              final lr = await external.neteaseLyricDirect(cand.id);
+
+
+
+              if (lr != null && lr.lines.isNotEmpty) { result = lr; break; }
+
+
+
+            }
+
+
+
+          } catch (_) {}
 
 
 

@@ -34,6 +34,7 @@ class _SearchPageState extends State<SearchPage> {
   bool _loading = false;
   String? _error;
   int _mode = 0; // 0 = 本地(本地下载), 1 = NAS(Subsonic服务器), 2 = 在线(外网)
+  String _onlineSource = 'all'; // 在线音源筛选：all/netease/lx/qq/kuwo/aggregate
   List<String> _history = [];
 
   SubsonicClient? get _client => widget.controller.client;
@@ -43,9 +44,22 @@ class _SearchPageState extends State<SearchPage> {
   void initState() {
     super.initState();
     _loadHistory();
+    _loadOnlineSource();
   }
 
   static const _kHistory = 'search_history';
+  static const _kOnlineSource = 'search_online_source';
+
+  Future<void> _loadOnlineSource() async {
+    final prefs = await SharedPreferences.getInstance();
+    final v = prefs.getString(_kOnlineSource);
+    if (v != null && mounted) setState(() => _onlineSource = v);
+  }
+
+  Future<void> _saveOnlineSource(String v) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_kOnlineSource, v);
+  }
 
   Future<void> _loadHistory() async {
     final prefs = await SharedPreferences.getInstance();
@@ -213,15 +227,15 @@ class _SearchPageState extends State<SearchPage> {
       _error = null;
     });
     final api = _externalApi;
-    // 聚合全部可用源：LX(网易云/QQ聚合) / 网易云直连 / 聚合API(gdstudio内置) / QQ / 酷我(KW)。
-    // 每个源独立 try，单个失败不影响其它源。
-    final futures = <Future<List<Song>>>[
-      api.searchNeteaseDirect(q),
-      api.lxSearch(q),
-      api.search(q),
-      api.searchQq(q),
-      api.searchKuwo(q),
-    ];
+    // [xmusic v0.4.462] 在线音源筛选：只查选中源，避免网易云掉登录拖垮整页。
+    final pick = _onlineSource;
+    final futures = <Future<List<Song>>>[];
+    if (pick == 'all' || pick == 'netease') futures.add(api.searchNeteaseDirect(q));
+    if (pick == 'all' || pick == 'lx') futures.add(api.lxSearch(q));
+    if (pick == 'all' || pick == 'aggregate') futures.add(api.search(q));
+    if (pick == 'all' || pick == 'qq') futures.add(api.searchQq(q));
+    if (pick == 'all' || pick == 'kuwo') futures.add(api.searchKuwo(q));
+    if (pick == 'aggregate') futures.add(api.searchNeteaseDirect(q)); // 聚合 API 503 时的兜底
     final lists = await Future.wait(
         futures.map((f) => f.catchError((_) => const <Song>[])));
     if (!mounted) return;
@@ -319,6 +333,7 @@ class _SearchPageState extends State<SearchPage> {
           fromExternal: true,
           externalSource: src,
           streamUrl: url,
+          lrcUrl: song.lrcUrl, // [xmusic v0.4.462] 保留 LX 歌词直链
           year: song.year,
         );
       } catch (e) {
@@ -470,9 +485,41 @@ class _SearchPageState extends State<SearchPage> {
               onSelectionChanged: (s) {
                 setState(() => _mode = s.first);
                 _search();
+
               },
             ),
           ),
+          if (_mode == 2)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
+              child: Row(
+                children: [
+                  const Icon(Icons.filter_alt_outlined, size: 18),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: DropdownButton<String>(
+                      value: _onlineSource,
+                      isDense: true,
+                      isExpanded: true,
+                      items: const [
+                        DropdownMenuItem(value: 'all', child: Text('全部音源')),
+                        DropdownMenuItem(value: 'netease', child: Text('网易云')),
+                        DropdownMenuItem(value: 'lx', child: Text('LX聚合')),
+                        DropdownMenuItem(value: 'qq', child: Text('QQ音乐')),
+                        DropdownMenuItem(value: 'kuwo', child: Text('酷我')),
+                        DropdownMenuItem(value: 'aggregate', child: Text('聚合API')),
+                      ],
+                      onChanged: (v) {
+                        if (v == null) return;
+                        setState(() => _onlineSource = v);
+                        _saveOnlineSource(v);
+                        _search();
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ),
           Expanded(
             child: PageBackground(
               controller: widget.controller,

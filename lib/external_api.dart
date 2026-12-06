@@ -167,6 +167,25 @@ class ExternalApi {
         if (raw.trim().isNotEmpty) return Lyrics.fromLrc(raw);
       }
     } catch (_) {}
+    // [xmusic v0.4.462] 聚合 API 常 503：网易云源直连官方歌词接口兜底。
+    if (source == 'netease') {
+      final direct = await neteaseLyricDirect(trackId);
+      if (direct != null && direct.lines.isNotEmpty) return direct;
+    }
+    return null;
+  }
+
+  /// [xmusic v0.4.462] 网易云官方歌词直连（music.163.com/api/song/lyric），实测可用。
+  Future<Lyrics?> neteaseLyricDirect(String trackId) async {
+    try {
+      final uri = Uri.parse('https://music.163.com/api/song/lyric')
+          .replace(queryParameters: {
+        'id': trackId, 'lv': '1', 'kv': '1', 'tv': '-1',
+      });
+      final j = await _getRaw(uri, _h163, timeoutSec: 10) as Map<String, dynamic>;
+      final raw = (j['lrc'] as Map?)?['lyric']?.toString() ?? '';
+      if (raw.trim().isNotEmpty) return Lyrics.fromLrc(raw);
+    } catch (_) {}
     return null;
   }
 
