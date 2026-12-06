@@ -174,8 +174,13 @@ class ExternalApi {
       final j = await _getRaw(uri, _h163, timeoutSec: 12) as Map<String, dynamic>;
       final data = j['data'] as List?;
       if (data != null && data.isNotEmpty) {
-        final url = (data.first as Map?)?['url']?.toString() ?? '';
-        if (url.isNotEmpty) return url;
+        final d = data.first as Map?;
+        final url = d?['url']?.toString() ?? '';
+        final code = d?['code'] as int? ?? 0;
+        final size = d?['size'] as num? ?? 0;
+        final br = d?['br'] as num? ?? 0;
+        // [xmusic v0.4.465] code=-110 为版权受限；size<1MB / br<128k 多为试听片段。
+        if (url.isNotEmpty && code == 200 && size >= 1000000 && br >= 128000) return url;
       }
     } catch (_) {}
     return null;
@@ -301,7 +306,8 @@ class ExternalApi {
 
   /// QQ音乐搜索（返回 songmid 作为 id）。
   /// [xmusic v0.4.464] client_search_cp 已 500，改用 musicu.fcg + DoSearchForQQMusicDesktop。
-  Future<List<Song>> searchQq(String keyword, {int limit = 20}) async {
+  Future<List<Song>> searchQq(String keyword,
+      {int limit = 20, String cookie = ''}) async {
     final body = <String, dynamic>{
       'comm': {'ct': 24, 'cv': 0, 'uin': '0', 'format': 'json', 'platform': 'yqq'},
       'req_1': {
@@ -315,7 +321,7 @@ class ExternalApi {
     };
     for (var attempt = 0; attempt < 3; attempt++) {
       try {
-        final j = await _qqFcg(body) as Map<String, dynamic>;
+        final j = await _qqFcg(body, cookie: cookie) as Map<String, dynamic>;
         final r = j['req_1'] as Map<String, dynamic>?;
         final list = ((((r?['data'] as Map?)?['body'] as Map?)?['song'] as Map?)?['list'] as List?) ?? const [];
         if ((r?['code'] ?? 0) == 0 && list.isNotEmpty) {
@@ -348,8 +354,8 @@ class ExternalApi {
       } catch (_) {}
       await Future.delayed(const Duration(milliseconds: 300));
     }
-    // [xmusic v0.4.464] QQ 匿名搜索已被限流/清空：兜底网易云直连，避免该筛选永远空列表。
-    return await searchNeteaseDirect(keyword, limit: limit);
+    // [xmusic v0.4.465] QQ 匿名搜索受限：兜底酷我（真实来源，可播完整版），不再全变网易云。
+    return await searchKuwo(keyword, limit: limit);
   }
 
   /// 从 cookie 提取 uin（支持完整 cookie 头或 uin=o123456; qqmusic_key=...）。
@@ -630,8 +636,8 @@ class ExternalApi {
         }).toList();
       } catch (_) { continue; }
     }
-    // [xmusic v0.4.464] LX 三个公共接口均 503/404/502：兜底网易云直连。
-    return await searchNeteaseDirect(kw, limit: limit);
+    // [xmusic v0.4.465] LX 三个公共接口均 503/404/502：兜底酷我，不再全变网易云。
+    return await searchKuwo(kw, limit: limit);
   }
 
   /// LX 歌单详情
@@ -1329,6 +1335,45 @@ class ExternalApi {
       }
     }
     return out;
+  }
+
+  // ==================== 酷狗音乐直连 ====================
+
+  /// [xmusic v0.4.465] 酷狗搜索（mobilecdn），封面取 trans_param.union_cover。
+  /// 播放地址接口需设备注册，改由 matchKuwo 按歌名+歌手匹配完整版。
+  Future<List<Song>> searchKugou(String keyword, {int limit = 20}) async {
+    final uri = Uri.parse('http://mobilecdn.kugou.com/api/v3/search/song')
+        .replace(queryParameters: {
+      'format': 'json', 'keyword': keyword, 'page': '1',
+      'pagesize': '$limit', 'showtype': '1',
+    });
+    try {
+      final j = await _insecureGetJson(uri, timeoutSec: 12) as Map<String, dynamic>;
+      final info = ((j['data'] as Map?)?['info'] as List?) ?? const [];
+      return info.cast<Map<String, dynamic>>().map((it) {
+        final hash = it['hash']?.toString() ?? '';
+        if (hash.isEmpty) return null;
+        final tp = it['trans_param'] as Map? ?? const {};
+        var cover = tp['union_cover']?.toString() ?? '';
+        if (cover.isNotEmpty) {
+          cover = cover.replaceAll('{size}', '400').replaceFirst('http://', 'https://');
+        }
+        final artist = (it['singername'] ?? '').toString();
+        return Song(
+          id: hash,
+          title: (it['songname'] ?? '').toString(),
+          artist: artist.isEmpty ? '未知' : artist,
+          album: (it['albumname'] ?? '').toString(),
+          coverArt: null,
+          coverUrl: cover.isEmpty ? null : cover,
+          durationSec: (it['duration'] as num?)?.toInt(),
+          fromExternal: true,
+          externalSource: 'kugou',
+        );
+      }).whereType<Song>().toList();
+    } catch (_) {
+      return const [];
+    }
   }
 
   // ==================== 酷我音乐直连 ====================

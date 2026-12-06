@@ -34,7 +34,7 @@ class _SearchPageState extends State<SearchPage> {
   bool _loading = false;
   String? _error;
   int _mode = 0; // 0 = 本地(本地下载), 1 = NAS(Subsonic服务器), 2 = 在线(外网)
-  String _onlineSource = 'all'; // 在线音源筛选：all/netease/lx/qq/kuwo/aggregate
+  String _onlineSource = 'all'; // 在线音源筛选：all/netease/lx/qq/kuwo/kugou/aggregate
   List<String> _history = [];
 
   SubsonicClient? get _client => widget.controller.client;
@@ -233,9 +233,10 @@ class _SearchPageState extends State<SearchPage> {
     if (pick == 'all' || pick == 'netease') futures.add(api.searchNeteaseDirect(q));
     if (pick == 'all' || pick == 'lx') futures.add(api.lxSearch(q));
     if (pick == 'all' || pick == 'aggregate') futures.add(api.search(q));
-    if (pick == 'all' || pick == 'qq') futures.add(api.searchQq(q));
+    if (pick == 'all' || pick == 'qq') futures.add(api.searchQq(q, cookie: widget.settings.qqCookie));
     if (pick == 'all' || pick == 'kuwo') futures.add(api.searchKuwo(q));
-    if (pick == 'aggregate') futures.add(api.searchNeteaseDirect(q)); // 聚合 API 503 时的兜底
+    if (pick == 'all' || pick == 'kugou') futures.add(api.searchKugou(q)); // [xmusic v0.4.465] 酷狗新源
+    if (pick == 'aggregate') futures.add(api.searchKuwo(q)); // 聚合 API 503 时兜底酷我
     final lists = await Future.wait(
         futures.map((f) => f.catchError((_) => const <Song>[])));
     if (!mounted) return;
@@ -309,7 +310,7 @@ class _SearchPageState extends State<SearchPage> {
     if (song.streamUrl == null) {
       try {
         String? url = switch (src) {
-          'qq' => await api.qqStreamUrl(song.id),
+          'qq' => await api.qqStreamUrl(song.id, cookie: widget.settings.qqCookie),
           'kuwo' => await api.kuwoStreamUrl(song.id),
           'lx' => await api.lxUrl(song.id), // [xmusic v0.4.463] LX 源直连，不再走 503 的聚合 API
           'bilibili' => await api.biliStreamUrl(song.id),
@@ -516,6 +517,7 @@ class _SearchPageState extends State<SearchPage> {
                         DropdownMenuItem(value: 'lx', child: Text('LX聚合')),
                         DropdownMenuItem(value: 'qq', child: Text('QQ音乐')),
                         DropdownMenuItem(value: 'kuwo', child: Text('酷我')),
+                        DropdownMenuItem(value: 'kugou', child: Text('酷狗')),
                         DropdownMenuItem(value: 'aggregate', child: Text('聚合API')),
                       ],
                       onChanged: (v) {
@@ -712,6 +714,7 @@ class _SearchPageState extends State<SearchPage> {
         'lx' => 'LX',
         'qq' => 'QQ',
         'kuwo' => '酷我(KW)',
+        'kugou' => '酷狗(KG)',
         'netease' => '网易云',
         _ => '聚合',
       };
@@ -721,6 +724,7 @@ class _SearchPageState extends State<SearchPage> {
         'lx' => const Color(0xFF00A884),
         'qq' => const Color(0xFF3A6DF0),
         'kuwo' => const Color(0xFFE68A2E),
+        'kugou' => const Color(0xFF2CA6E0),
         'netease' => const Color(0xFFD94B4B),
         'bilibili' => const Color(0xFFFB7299),
         _ => const Color(0xFF7A6BC4),
