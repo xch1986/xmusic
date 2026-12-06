@@ -236,6 +236,7 @@ class _SearchPageState extends State<SearchPage> {
     if (pick == 'all' || pick == 'qq') futures.add(api.searchQq(q, cookie: widget.settings.qqCookie));
     if (pick == 'all' || pick == 'kuwo') futures.add(api.searchKuwo(q));
     if (pick == 'all' || pick == 'kugou') futures.add(api.searchKugou(q)); // [xmusic v0.4.465] 酷狗新源
+    if (pick == 'all' || pick == 'bilibili') futures.add(api.biliSearch(q)); // [xmusic v0.4.466] B站新源
     if (pick == 'aggregate') futures.add(api.searchKuwo(q)); // 聚合 API 503 时兜底酷我
     final lists = await Future.wait(
         futures.map((f) => f.catchError((_) => const <Song>[])));
@@ -519,6 +520,7 @@ class _SearchPageState extends State<SearchPage> {
                         DropdownMenuItem(value: 'kuwo', child: Text('酷我')),
                         DropdownMenuItem(value: 'kugou', child: Text('酷狗')),
                         DropdownMenuItem(value: 'aggregate', child: Text('聚合API')),
+                        DropdownMenuItem(value: 'bilibili', child: Text('B站')),
                       ],
                       onChanged: (v) {
                         if (v == null) return;
