@@ -299,44 +299,57 @@ class ExternalApi {
 
   // ==================== QQ音乐直连 ====================
 
-  /// QQ音乐搜索（返回 songmid 作为 id）
+  /// QQ音乐搜索（返回 songmid 作为 id）。
+  /// [xmusic v0.4.464] client_search_cp 已 500，改用 musicu.fcg + DoSearchForQQMusicDesktop。
   Future<List<Song>> searchQq(String keyword, {int limit = 20}) async {
-    final uri = Uri.parse('https://c.y.qq.com/soso/fcgi-bin/client_search_cp')
-        .replace(queryParameters: {
-      'format': 'json', 'p': '1', 'n': '$limit', 'w': keyword,
-      'cr': '1', 'g_tk': '5381', 'loginUin': '0', 'hostUin': '0',
-      'inCharset': 'utf8', 'outCharset': 'utf-8', 'notice': '0',
-      'platform': 'yqq.json', 'needNewCode': '0',
-    });
-    try {
-      final j = await _getRaw(uri, _hQq) as Map<String, dynamic>;
-      final song = (j['data']?['song'] as Map<String, dynamic>?)?['list'];
-      final list = (song as List?) ?? [];
-      return list.cast<Map<String, dynamic>>().map((t) {
-        final singers = (t['singer'] as List?) ?? [];
-        final singerName = singers
-            .map((s) => (s as Map)['name']?.toString() ?? '')
-            .where((s) => s.isNotEmpty)
-            .join(' / ');
-        final albumMid = (t['albummid'] ?? '').toString();
-        return Song(
-          id: (t['songmid'] ?? '').toString(),
-          title: (t['songname'] ?? '').toString(),
-          artist: singerName.isEmpty ? '未知' : singerName,
-          album: (t['albumname'] ?? '').toString(),
-          coverArt: null,
-          coverUrl: albumMid.isEmpty
-              ? null
-              : 'https://y.gtimg.cn/music/photo_new/T002R500x500M000$albumMid.jpg',
-          durationSec: (t['interval'] as num?)?.toInt(),
-          fromExternal: true,
-          externalSource: 'qq',
-          year: _yearOf(t['time'] ?? t['pubtime']),
-        );
-      }).toList();
-    } catch (_) {
-      return const [];
+    final body = <String, dynamic>{
+      'comm': {'ct': 24, 'cv': 0, 'uin': '0', 'format': 'json', 'platform': 'yqq'},
+      'req_1': {
+        'module': 'music.search.SearchCgiService',
+        'method': 'DoSearchForQQMusicDesktop',
+        'param': {
+          'grp': 1, 'num_per_page': limit, 'page_num': 1,
+          'query': keyword, 'search_type': 0,
+        },
+      },
+    };
+    for (var attempt = 0; attempt < 3; attempt++) {
+      try {
+        final j = await _qqFcg(body) as Map<String, dynamic>;
+        final r = j['req_1'] as Map<String, dynamic>?;
+        final list = ((((r?['data'] as Map?)?['body'] as Map?)?['song'] as Map?)?['list'] as List?) ?? const [];
+        if ((r?['code'] ?? 0) == 0 && list.isNotEmpty) {
+          return list.cast<Map<String, dynamic>>().map((t) {
+            final singers = (t['singer'] as List?) ?? [];
+            final singerName = singers
+                .map((s) => (s as Map)['name']?.toString() ?? '')
+                .where((s) => s.isNotEmpty)
+                .join(' / ');
+            final album = t['album'] as Map?;
+            final albumMid = (album?['mid'] ?? t['albummid'] ?? '').toString();
+            final song = Song(
+              id: (t['mid'] ?? t['songmid'] ?? '').toString(),
+              title: (t['name'] ?? t['songname'] ?? '').toString(),
+              artist: singerName.isEmpty ? '未知' : singerName,
+              album: (album?['name'] ?? t['albumname'] ?? '').toString(),
+              coverArt: null,
+              coverUrl: albumMid.isEmpty
+                  ? null
+                  : 'https://y.gtimg.cn/music/photo_new/T002R500x500M000$albumMid.jpg',
+              durationSec: (t['interval'] as num?)?.toInt(),
+              fromExternal: true,
+              externalSource: 'qq',
+              year: _yearOf(t['time'] ?? t['pubtime']),
+            );
+            if (song.id.isEmpty) return null;
+            return song;
+          }).whereType<Song>().toList();
+        }
+      } catch (_) {}
+      await Future.delayed(const Duration(milliseconds: 300));
     }
+    // [xmusic v0.4.464] QQ 匿名搜索已被限流/清空：兜底网易云直连，避免该筛选永远空列表。
+    return await searchNeteaseDirect(keyword, limit: limit);
   }
 
   /// 从 cookie 提取 uin（支持完整 cookie 头或 uin=o123456; qqmusic_key=...）。
@@ -600,22 +613,25 @@ class ExternalApi {
         final r = await http.get(uri, headers: _hlx).timeout(const Duration(seconds: 10));
         final j = jsonDecode(utf8.decode(r.bodyBytes)) as Map<String, dynamic>;
         final list = ((j['result'] as Map?)?['songs'] as List?) ?? [];
+        if (list.isEmpty) continue;
         return list.cast<Map>().map((s) {
           final al = (s['al'] as Map?) ?? {};
+          final dt = s['dt'] as num?;
           return Song(
             id: 'lx_${s['id']}',
             title: (s['name'] ?? '').toString(),
             artist: ((s['ar'] as List?) ?? []).map((a) => a['name']).join(' / '),
             album: (al['name'] ?? '').toString(),
             coverUrl: (al['picUrl'] ?? '').toString(),
-            durationSec: ((s['dt'] as num?)! / 1000).round(),
+            durationSec: dt == null ? null : (dt / 1000).round(),
             fromExternal: true, externalSource: 'lx',
             year: _yearOf(s['publishTime']),
           );
         }).toList();
       } catch (_) { continue; }
     }
-    return const [];
+    // [xmusic v0.4.464] LX 三个公共接口均 503/404/502：兜底网易云直连。
+    return await searchNeteaseDirect(kw, limit: limit);
   }
 
   /// LX 歌单详情

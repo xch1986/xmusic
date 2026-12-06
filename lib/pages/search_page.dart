@@ -308,13 +308,21 @@ class _SearchPageState extends State<SearchPage> {
     final src = song.externalSource ?? 'netease';
     if (song.streamUrl == null) {
       try {
-        final url = switch (src) {
+        String? url = switch (src) {
           'qq' => await api.qqStreamUrl(song.id),
           'kuwo' => await api.kuwoStreamUrl(song.id),
           'lx' => await api.lxUrl(song.id), // [xmusic v0.4.463] LX 源直连，不再走 503 的聚合 API
           'bilibili' => await api.biliStreamUrl(song.id),
           _ => await api.streamUrlFor(song.id, source: src),
         };
+        // [xmusic v0.4.464] 源站受限（酷我 /nf/ 试听、QQ vkey 空、LX 失效）时按歌名+歌手跨源兜底。
+        if (url == null || url.isEmpty) {
+          url = await api.matchKuwo(song.title, song.artist);
+        }
+        if (url == null || url.isEmpty) {
+          final hit = await api.matchNetease(song.title, song.artist);
+          if (hit != null) url = await api.streamUrlFor(hit.id, source: 'netease');
+        }
         if (url == null || url.isEmpty) {
           _showSnack(switch (src) {
             'qq' => 'QQ音乐暂时无法获取播放地址（受版权/VIP限制）',
