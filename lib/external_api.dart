@@ -49,11 +49,22 @@ class ExternalApi {
       (baseUrl.trim().isEmpty ? defaultAggregate : baseUrl.trim())
           .replaceAll(RegExp(r'/+$'), '');
 
+  /// [xmusic v0.4.468] 兼容 Solara 的 /proxy 端点：填 .../proxy 时不再重复拼 /api.php。
+  String get _apiEndpoint =>
+      _root.endsWith('/proxy') ? _root : '$_root/api.php';
+
+  /// Solara/GD 协议签名位（随机串，服务端不校验，仅防缓存）。
+  String get _sig {
+    const chars = 'abcdefghijklmnopqrstuvwxyz0123456789';
+    return List.generate(24, (_) => chars[DateTime.now().microsecond % chars.length]).join();
+  }
+
   Future<dynamic> _getJson(String types, String source, Map<String, String> params) async {
-    final uri = Uri.parse('$_root/api.php').replace(queryParameters: {
+    final uri = Uri.parse(_apiEndpoint).replace(queryParameters: {
       'types': types,
       'source': source,
       ...params,
+      's': _sig,
     });
     final res = await http.get(uri).timeout(const Duration(seconds: 30));
     if (res.statusCode != 200) throw SubsonicException('HTTP ${res.statusCode}');
@@ -1501,62 +1512,6 @@ class ExternalApi {
 
   /// B站热门视频（x/web-interface/popular，匿名可用，实测 code=0）。
   /// 返回 Song（id=aid 数字，biliStreamUrl 兼容），封面 pic 转 https。
-  /// B站搜索（x/web-interface/search/type）：先匿名取 buvid 防风控，再搜视频。
-  /// 返回 Song（id=bvid，biliStreamUrl 兼容），封面 pic 转 https。
-  Future<List<Song>> biliSearch(String keyword) async {
-    try {
-      String cookie = '';
-      try {
-        final fp = await _getRaw(
-            Uri.parse('https://api.bilibili.com/x/frontend/finger/spi'),
-            _hBili) as Map<String, dynamic>;
-        final fd = fp['data'] as Map<String, dynamic>?;
-        final b3 = fd?['b_3']?.toString() ?? '';
-        final b4 = fd?['b_4']?.toString() ?? '';
-        if (b3.isNotEmpty) cookie = 'buvid3=$b3;buvid4=$b4';
-      } catch (_) {}
-      final headers = <String, String>{
-        ..._hBili,
-        'Referer': 'https://search.bilibili.com/',
-        'Origin': 'https://search.bilibili.com',
-        if (cookie.isNotEmpty) 'Cookie': cookie,
-      };
-      final uri = Uri.parse(
-              'https://api.bilibili.com/x/web-interface/search/type')
-          .replace(queryParameters: {
-        'keyword': keyword,
-        'page': '1',
-        'page_size': '20',
-        'search_type': 'video',
-        'platform': 'pc',
-      });
-      final j = await _getRaw(uri, headers) as Map<String, dynamic>;
-      final list = ((j['data'] as Map?)?['result'] as List?) ?? const [];
-      return list.cast<Map<String, dynamic>>().map((v) {
-        final bvid = (v['bvid'] ?? '').toString();
-        final title = (v['title'] ?? '')
-            .toString()
-            .replaceAll(RegExp(r'<[^>]+>'), '')
-            .replaceAll('&amp;', '&')
-            .replaceAll('&quot;', '"');
-        final pic = (v['pic'] ?? '').toString();
-        return Song(
-          id: bvid.isNotEmpty ? bvid : (v['aid'] ?? '').toString(),
-          title: title.isEmpty ? keyword : title,
-          artist: (v['author'] ?? 'UP主').toString(),
-          album: 'B站',
-          coverUrl: pic.startsWith('http')
-              ? pic.replaceFirst('http://', 'https://')
-              : null,
-          fromExternal: true,
-          externalSource: 'bilibili',
-        );
-      }).where((s) => s.id.isNotEmpty).toList();
-    } catch (_) {
-      return const [];
-    }
-  }
-
   Future<List<Song>> biliHotVideos({int limit = 15}) async {
     final uri = Uri.parse('https://api.bilibili.com/x/web-interface/popular')
         .replace(queryParameters: {'ps': '$limit', 'pn': '1'});

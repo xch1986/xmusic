@@ -236,8 +236,16 @@ class _SearchPageState extends State<SearchPage> {
     if (pick == 'all' || pick == 'qq') futures.add(api.searchQq(q, cookie: widget.settings.qqCookie));
     if (pick == 'all' || pick == 'kuwo') futures.add(api.searchKuwo(q));
     if (pick == 'all' || pick == 'kugou') futures.add(api.searchKugou(q)); // [xmusic v0.4.465] 酷狗新源
-    if (pick == 'all' || pick == 'bilibili') futures.add(api.biliSearch(q)); // [xmusic v0.4.466] B站新源
     if (pick == 'aggregate') futures.add(api.searchKuwo(q)); // 聚合 API 503 时兜底酷我
+    if (pick == 'joox') futures.add(api.search(q, source: 'joox')); // [xmusic v0.4.468] GD协议新源
+    if (pick == 'tidal') futures.add(api.search(q, source: 'tidal')); // [xmusic v0.4.468] GD协议新源
+    if (pick == 'spotify') futures.add(api.search(q, source: 'spotify')); // [xmusic v0.4.468] GD协议新源
+    if (pick == 'ytmusic') futures.add(api.search(q, source: 'ytmusic')); // [xmusic v0.4.468] GD协议新源
+    if (pick == 'qobuz') futures.add(api.search(q, source: 'qobuz')); // [xmusic v0.4.468] GD协议新源
+    if (pick == 'deezer') futures.add(api.search(q, source: 'deezer')); // [xmusic v0.4.468] GD协议新源
+    if (pick == 'apple') futures.add(api.search(q, source: 'apple')); // [xmusic v0.4.468] GD协议新源
+    if (pick == 'migu') futures.add(api.search(q, source: 'migu')); // [xmusic v0.4.468] GD协议新源
+    if (pick == 'ximalaya') futures.add(api.search(q, source: 'ximalaya')); // [xmusic v0.4.468] GD协议新源
     final lists = await Future.wait(
         futures.map((f) => f.catchError((_) => const <Song>[])));
     if (!mounted) return;
@@ -520,7 +528,15 @@ class _SearchPageState extends State<SearchPage> {
                         DropdownMenuItem(value: 'kuwo', child: Text('酷我')),
                         DropdownMenuItem(value: 'kugou', child: Text('酷狗')),
                         DropdownMenuItem(value: 'aggregate', child: Text('聚合API')),
-                        DropdownMenuItem(value: 'bilibili', child: Text('B站')),
+                        DropdownMenuItem(value: 'joox', child: Text('JOOX')),
+                        DropdownMenuItem(value: 'tidal', child: Text('tidal')),
+                        DropdownMenuItem(value: 'spotify', child: Text('spotify')),
+                        DropdownMenuItem(value: 'ytmusic', child: Text('ytmusic')),
+                        DropdownMenuItem(value: 'qobuz', child: Text('qobuz')),
+                        DropdownMenuItem(value: 'deezer', child: Text('deezer')),
+                        DropdownMenuItem(value: 'apple', child: Text('Apple')),
+                        DropdownMenuItem(value: 'migu', child: Text('咪咕')),
+                        DropdownMenuItem(value: 'ximalaya', child: Text('喜马拉雅'))
                       ],
                       onChanged: (v) {
                         if (v == null) return;
@@ -718,6 +734,15 @@ class _SearchPageState extends State<SearchPage> {
         'kuwo' => '酷我(KW)',
         'kugou' => '酷狗(KG)',
         'netease' => '网易云',
+        'joox' => 'JOOX',
+        'tidal' => 'tidal',
+        'spotify' => 'spotify',
+        'ytmusic' => 'ytmusic',
+        'qobuz' => 'qobuz',
+        'deezer' => 'deezer',
+        'apple' => 'Apple',
+        'migu' => '咪咕',
+        'ximalaya' => '喜马拉雅',
         _ => '聚合',
       };
 
@@ -729,6 +754,15 @@ class _SearchPageState extends State<SearchPage> {
         'kugou' => const Color(0xFF2CA6E0),
         'netease' => const Color(0xFFD94B4B),
         'bilibili' => const Color(0xFFFB7299),
+        'joox' => const Color(0xFF8E7CC3),
+        'tidal' => const Color(0xFF8E7CC3),
+        'spotify' => const Color(0xFF8E7CC3),
+        'ytmusic' => const Color(0xFF8E7CC3),
+        'qobuz' => const Color(0xFF8E7CC3),
+        'deezer' => const Color(0xFF8E7CC3),
+        'apple' => const Color(0xFF8E7CC3),
+        'migu' => const Color(0xFF8E7CC3),
+        'ximalaya' => const Color(0xFF8E7CC3),
         _ => const Color(0xFF7A6BC4),
       };
 }
