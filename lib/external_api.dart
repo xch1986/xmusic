@@ -156,6 +156,28 @@ class ExternalApi {
       } catch (_) {}
       await Future.delayed(const Duration(milliseconds: 400));
     }
+    // [xmusic v0.4.463] 聚合 API 常 503：网易云源直连官方旧版播放接口兜底。
+    if (source == 'netease') {
+      final direct = await neteaseStreamUrlDirect(trackId);
+      if (direct != null && direct.isNotEmpty) return direct;
+    }
+    return null;
+  }
+
+  /// [xmusic v0.4.463] 网易云官方旧版播放接口实测返回完整 320kbps MP3（非试听）。
+  Future<String?> neteaseStreamUrlDirect(String trackId) async {
+    try {
+      final uri = Uri.parse('https://music.163.com/api/song/enhance/player/url')
+          .replace(queryParameters: {
+        'ids': '[$trackId]', 'br': '$_bitrate',
+      });
+      final j = await _getRaw(uri, _h163, timeoutSec: 12) as Map<String, dynamic>;
+      final data = j['data'] as List?;
+      if (data != null && data.isNotEmpty) {
+        final url = (data.first as Map?)?['url']?.toString() ?? '';
+        if (url.isNotEmpty) return url;
+      }
+    } catch (_) {}
     return null;
   }
 

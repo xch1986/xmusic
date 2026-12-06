@@ -311,6 +311,7 @@ class _SearchPageState extends State<SearchPage> {
         final url = switch (src) {
           'qq' => await api.qqStreamUrl(song.id),
           'kuwo' => await api.kuwoStreamUrl(song.id),
+          'lx' => await api.lxUrl(song.id), // [xmusic v0.4.463] LX 源直连，不再走 503 的聚合 API
           'bilibili' => await api.biliStreamUrl(song.id),
           _ => await api.streamUrlFor(song.id, source: src),
         };
