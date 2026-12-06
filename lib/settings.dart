@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/io_client.dart';
 
 import 'subsonic.dart';
+import 'external_api.dart';
 import 'widgets.dart';
 import 'audio_handler.dart';
 
@@ -26,6 +27,8 @@ class AppSettings extends ChangeNotifier {
   static const _kToken = 'token';
   static const _kTheme = 'theme_mode';
   static const _kExternal = 'external_api_url';
+  static const _kExternalList = 'external_api_list';
+  static const _kExternalDisabled = 'external_api_disabled';
   static const _kDavUrl = 'webdav_url';
   static const _kDavUser = 'webdav_user';
   static const _kDavPass = 'webdav_pass';
@@ -119,6 +122,9 @@ class AppSettings extends ChangeNotifier {
   String salt = '';
   String token = '';
   String externalApiUrl = '';
+  /// [xmusic v0.4.469] 外部API地址历史：内置 gdstudio + 用户新增；搜索时并发汇总。
+  List<String> externalApiUrls = [];
+  final Set<String> _disabledExternalApiUrls = <String>{};
   String webdavUrl = '';
   String webdavUser = '';
   String webdavPass = '';
@@ -594,7 +600,16 @@ class AppSettings extends ChangeNotifier {
     username = _prefs.getString(_kUser) ?? '';
     salt = _prefs.getString(_kSalt) ?? '';
     token = _prefs.getString(_kToken) ?? '';
-    externalApiUrl = _prefs.getString(_kExternal) ?? '';
+    externalApiUrls = List<String>.from(_prefs.getStringList(_kExternalList) ?? const <String>[]);
+    _disabledExternalApiUrls
+      ..clear()
+      ..addAll(_prefs.getStringList(_kExternalDisabled) ?? const <String>[]);
+    final legacyExternal = _prefs.getString(_kExternal) ?? '';
+    if (legacyExternal.isNotEmpty && !externalApiUrls.contains(legacyExternal)) {
+      externalApiUrls.add(legacyExternal);
+      await _prefs.setStringList(_kExternalList, externalApiUrls);
+    }
+    _syncExternalApiPrimary();
     webdavUrl = _prefs.getString(_kDavUrl) ?? '';
     webdavUser = _prefs.getString(_kDavUser) ?? '';
     webdavPass = _prefs.getString(_kDavPass) ?? '';
@@ -1090,12 +1105,74 @@ class AppSettings extends ChangeNotifier {
     await _prefs.setInt(_kTheme, mode.index);
   }
 
+  /// [xmusic v0.4.469] 内置 gdstudio + 用户新增地址（去重；内置项不可删除）。
+  List<String> get allExternalApiUrls {
+    final all = <String>[ExternalApi.defaultAggregate];
+    for (final u in externalApiUrls) {
+      final v = u.trim();
+      if (v.isNotEmpty && !all.contains(v)) all.add(v);
+    }
+    return all;
+  }
+
+  bool isExternalApiEnabled(String url) =>
+      !_disabledExternalApiUrls.contains(url.trim());
+
+  List<String> get activeExternalApiUrls {
+    final all = allExternalApiUrls.where(isExternalApiEnabled).toList();
+    return all.isEmpty ? <String>[ExternalApi.defaultAggregate] : all;
+  }
+
+  void _syncExternalApiPrimary() {
+    final active = activeExternalApiUrls;
+    final custom = active.where((u) => u != ExternalApi.defaultAggregate);
+    externalApiUrl = (custom.isEmpty ? active : custom).first;
+  }
+
+  Future<void> addExternalApi(String url) async {
+    final v = url.trim();
+    if (v.isEmpty || v == ExternalApi.defaultAggregate || externalApiUrls.contains(v)) return;
+    externalApiUrls.add(v);
+    _disabledExternalApiUrls.remove(v);
+    await _prefs.setStringList(_kExternalList, externalApiUrls);
+    await _prefs.setStringList(_kExternalDisabled, _disabledExternalApiUrls.toList());
+    _syncExternalApiPrimary();
+    notifyListeners();
+  }
+
+  Future<void> removeExternalApi(String url) async {
+    final v = url.trim();
+    if (v == ExternalApi.defaultAggregate || !externalApiUrls.remove(v)) return;
+    _disabledExternalApiUrls.remove(v);
+    await _prefs.setStringList(_kExternalList, externalApiUrls);
+    await _prefs.setStringList(_kExternalDisabled, _disabledExternalApiUrls.toList());
+    _syncExternalApiPrimary();
+    notifyListeners();
+  }
+
+  Future<void> toggleExternalApi(String url, bool enabled) async {
+    final v = url.trim();
+    if (!enabled && activeExternalApiUrls.length <= 1) return;
+    if (enabled) {
+      _disabledExternalApiUrls.remove(v);
+    } else {
+      _disabledExternalApiUrls.add(v);
+    }
+    await _prefs.setStringList(_kExternalDisabled, _disabledExternalApiUrls.toList());
+    _syncExternalApiPrimary();
+    notifyListeners();
+  }
+
+  /// 兼容旧调用：非空地址改为「新增」而非替换。
   Future<void> setExternalApiUrl(String url) async {
     final v = url.trim();
-    if (v == externalApiUrl) return;
-    externalApiUrl = v;
-    notifyListeners();
-    await _prefs.setString(_kExternal, v);
+    if (v.isEmpty) {
+      externalApiUrl = ExternalApi.defaultAggregate;
+      notifyListeners();
+      await _prefs.setString(_kExternal, externalApiUrl);
+      return;
+    }
+    await addExternalApi(v);
   }
 
   Future<void> setWebdav(String url, String user, String pass, {String path = '', String name = ''}) async {

@@ -39,6 +39,9 @@ class _SearchPageState extends State<SearchPage> {
 
   SubsonicClient? get _client => widget.controller.client;
   ExternalApi get _externalApi => ExternalApi(widget.settings.externalApiUrl);
+  /// [xmusic v0.4.469] 所有启用的外部API地址，在线搜索并发汇总。
+  List<ExternalApi> get _externalApis =>
+      widget.settings.activeExternalApiUrls.map((u) => ExternalApi(u)).toList();
 
   @override
   void initState() {
@@ -232,20 +235,24 @@ class _SearchPageState extends State<SearchPage> {
     final futures = <Future<List<Song>>>[];
     if (pick == 'all' || pick == 'netease') futures.add(api.searchNeteaseDirect(q));
     if (pick == 'all' || pick == 'lx') futures.add(api.lxSearch(q));
-    if (pick == 'all' || pick == 'aggregate') futures.add(api.search(q));
+    final apis = _externalApis;
+    if (pick == 'all' || pick == 'aggregate') {
+      for (final a in apis) futures.add(a.search(q));
+    }
     if (pick == 'all' || pick == 'qq') futures.add(api.searchQq(q, cookie: widget.settings.qqCookie));
     if (pick == 'all' || pick == 'kuwo') futures.add(api.searchKuwo(q));
     if (pick == 'all' || pick == 'kugou') futures.add(api.searchKugou(q)); // [xmusic v0.4.465] 酷狗新源
     if (pick == 'aggregate') futures.add(api.searchKuwo(q)); // 聚合 API 503 时兜底酷我
-    if (pick == 'joox') futures.add(api.search(q, source: 'joox')); // [xmusic v0.4.468] GD协议新源
-    if (pick == 'tidal') futures.add(api.search(q, source: 'tidal')); // [xmusic v0.4.468] GD协议新源
-    if (pick == 'spotify') futures.add(api.search(q, source: 'spotify')); // [xmusic v0.4.468] GD协议新源
-    if (pick == 'ytmusic') futures.add(api.search(q, source: 'ytmusic')); // [xmusic v0.4.468] GD协议新源
-    if (pick == 'qobuz') futures.add(api.search(q, source: 'qobuz')); // [xmusic v0.4.468] GD协议新源
-    if (pick == 'deezer') futures.add(api.search(q, source: 'deezer')); // [xmusic v0.4.468] GD协议新源
-    if (pick == 'apple') futures.add(api.search(q, source: 'apple')); // [xmusic v0.4.468] GD协议新源
-    if (pick == 'migu') futures.add(api.search(q, source: 'migu')); // [xmusic v0.4.468] GD协议新源
-    if (pick == 'ximalaya') futures.add(api.search(q, source: 'ximalaya')); // [xmusic v0.4.468] GD协议新源
+    // [xmusic v0.4.469] 所有启用地址并发汇总同一 GD 源。
+    const gdSources = [
+      'joox', 'tidal', 'spotify', 'ytmusic', 'qobuz',
+      'deezer', 'apple', 'migu', 'ximalaya',
+    ];
+    for (final a in apis) {
+      for (final src in gdSources) {
+        if (pick == src) futures.add(a.search(q, source: src));
+      }
+    }
     final lists = await Future.wait(
         futures.map((f) => f.catchError((_) => const <Song>[])));
     if (!mounted) return;

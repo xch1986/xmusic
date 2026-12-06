@@ -71,6 +71,23 @@ class ExternalApi {
     return jsonDecode(utf8.decode(res.bodyBytes));
   }
 
+  /// [xmusic v0.4.469] 用 App 自身网络环境测试某个 GD/Solara 地址是否连通。
+  static Future<String> testConnection(String url) async {
+    final api = ExternalApi(url);
+    final sw = Stopwatch()..start();
+    try {
+      final raw = await api._getJson('search', 'netease', {
+        'name': 'test', 'count': '1', 'pages': '1',
+      });
+      sw.stop();
+      if (raw is! List) return '响应异常 · ${sw.elapsedMilliseconds}ms';
+      return '通 · ${sw.elapsedMilliseconds}ms · ${raw.length} 条';
+    } catch (e) {
+      sw.stop();
+      return '不通 · ${sw.elapsedMilliseconds}ms · $e';
+    }
+  }
+
   Future<dynamic> _getRaw(Uri uri, Map<String, String> headers,
       {int timeoutSec = 20}) async {
     final res = await http

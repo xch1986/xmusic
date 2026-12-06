@@ -21,6 +21,8 @@ import '../player_controller.dart';
 
 import '../settings.dart';
 
+import '../external_api.dart';
+
 import '../widgets.dart';
 
 import 'login_page.dart';
@@ -1231,13 +1233,11 @@ class SettingsPage extends StatelessWidget {
 
             leading: const Icon(Icons.api_rounded),
 
-            title: const Text('外部API地址'),
+            title: const Text('外部API管理'),
 
-            subtitle: Text(settings.externalApiUrl.trim().isEmpty
+            subtitle: Text('已保存 ${settings.allExternalApiUrls.length} 个地址（内置 + 自定义），搜索时并发汇总\n'
 
-                ? '默认使用内置聚合接口，一般无需修改'
-
-                : settings.externalApiUrl),
+                "主地址：${settings.externalApiUrl.trim().isEmpty ? '内置 gdstudio' : settings.externalApiUrl}"),
 
             onTap: () => _showExternalApiDialog(context),
 
@@ -1509,7 +1509,7 @@ class SettingsPage extends StatelessWidget {
 
                   '播放按歌曲来源分发、受版权/VIP 自动切换音源；'
 
-                  '如需自定义聚合，可在上方「外部API地址」填写第三方地址。',
+                  '如需自定义聚合，请在上方「外部API管理」新增地址；可测试连通、启停与删除，内置 gdstudio 不可删除。',
 
                   style: Theme.of(ctx).textTheme.bodySmall?.copyWith(
 
@@ -1775,33 +1775,212 @@ class SettingsPage extends StatelessWidget {
 
 
 
+  /// [xmusic v0.4.469] 外部API地址管理：新增 / 启停 / 删除 / 测试连通。
+
   void _showExternalApiDialog(BuildContext context) {
 
-    final ctl = TextEditingController(text: settings.externalApiUrl);
+    final ctl = TextEditingController();
+
+    final testing = <String, String>{};
 
     showDialog(
 
       context: context,
 
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => StatefulBuilder(
 
-        title: const Text('外部API地址'),
+        builder: (ctx, setState) {
 
-        content: TextField(controller: ctl, decoration: const InputDecoration(hintText: 'https://music-api.gdstudio.xyz')),
+          final urls = settings.allExternalApiUrls;
 
-        actions: [
+          return AlertDialog(
 
-          TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('取消')),
+            title: const Text('外部API管理'),
 
-          FilledButton(onPressed: () { settings.setExternalApiUrl(ctl.text); Navigator.of(ctx).pop(); }, child: const Text('保存')),
+            content: SizedBox(
 
-        ],
+              width: 520,
+
+              child: SingleChildScrollView(
+
+                child: Column(
+
+                  mainAxisSize: MainAxisSize.min,
+
+                  crossAxisAlignment: CrossAxisAlignment.start,
+
+                  children: [
+
+                    const Text('搜索时并发汇总所有启用地址；内置 gdstudio 不可删除。',
+
+                        style: TextStyle(fontSize: 12)),
+
+                    const SizedBox(height: 8),
+
+                    ...urls.map((u) {
+
+                      final builtIn = u == ExternalApi.defaultAggregate;
+
+                      final enabled = settings.isExternalApiEnabled(u);
+
+                      final result = testing[u];
+
+                      return ListTile(
+
+                        dense: true,
+
+                        contentPadding: EdgeInsets.zero,
+
+                        leading: Icon(
+
+                            enabled ? Icons.check_circle : Icons.remove_circle_outline,
+
+                            size: 18,
+
+                            color: enabled ? Colors.green : Colors.grey),
+
+                        title: Text(u, style: const TextStyle(fontSize: 13)),
+
+                        subtitle: Text(
+
+                            builtIn
+
+                                ? "内置 · ${result ?? (enabled ? '已启用' : '已停用')}"
+
+                                : "${enabled ? '已启用' : '已停用'}${result == null ? '' : ' · $result'}",
+
+                            style: const TextStyle(fontSize: 11)),
+
+                        trailing: Row(
+
+                          mainAxisSize: MainAxisSize.min,
+
+                          children: [
+
+                            IconButton(
+
+                              icon: const Icon(Icons.wifi_find, size: 18),
+
+                              tooltip: '测试连通',
+
+                              onPressed: () async {
+
+                                setState(() => testing[u] = '测试中…');
+
+                                final r = await ExternalApi.testConnection(u);
+
+                                if (ctx.mounted) setState(() => testing[u] = r);
+
+                              },
+
+                            ),
+
+                            if (!builtIn)
+
+                              IconButton(
+
+                                icon: const Icon(Icons.delete_outline, size: 18),
+
+                                tooltip: '删除',
+
+                                onPressed: () {
+                                  settings.removeExternalApi(u);
+                                  setState(() {});
+                                },
+
+                              ),
+
+                            IconButton(
+
+                              icon: Icon(enabled
+
+                                  ? Icons.pause_circle_outline
+
+                                  : Icons.play_circle_outline, size: 18),
+
+                              tooltip: enabled ? '停用' : '启用',
+
+                              onPressed: () {
+                                settings.toggleExternalApi(u, !enabled);
+                                setState(() {});
+                              },
+
+                            ),
+
+                          ],
+
+                        ),
+
+                      );
+
+                    }),
+
+                    const Divider(),
+
+                    TextField(
+
+                      controller: ctl,
+
+                      decoration: const InputDecoration(
+
+                        hintText: 'https://sr.813999.xyz:8888/proxy',
+
+                        isDense: true,
+
+                      ),
+
+                    ),
+
+                  ],
+
+                ),
+
+              ),
+
+            ),
+
+            actions: [
+
+              TextButton(
+
+                onPressed: () => Navigator.of(ctx).pop(),
+
+                child: const Text('关闭'),
+
+              ),
+
+              FilledButton(
+
+                onPressed: () {
+
+                  final v = ctl.text.trim();
+
+                  if (v.isEmpty) return;
+
+                  settings.addExternalApi(v);
+
+                  ctl.clear();
+
+                  setState(() {});
+
+                },
+
+                child: const Text('新增'),
+
+              ),
+
+            ],
+
+          );
+
+        },
 
       ),
 
     );
 
   }
+
 
 }
 
