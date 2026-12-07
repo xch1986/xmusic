@@ -33,7 +33,7 @@ class _SearchPageState extends State<SearchPage> {
   bool _externalLoading = false;
   bool _loading = false;
   String? _error;
-  int _mode = 0; // 0 = 本地(本地下载), 1 = NAS(Subsonic服务器), 2 = 在线(外网)
+  int _mode = 2; // 0 = 本地(本地下载), 1 = NAS(Subsonic服务器), 2 = 在线(外网)  [v0.4.478 默认在线]
   String _onlineSource = 'all'; // 在线音源筛选：all/netease/lx/qq/kuwo/kugou/aggregate
   List<String> _history = [];
 
