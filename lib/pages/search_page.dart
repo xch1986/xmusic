@@ -436,29 +436,38 @@ class _SearchPageState extends State<SearchPage> {
         .showSnackBar(SnackBar(content: Text(msg)));
   }
 
-  /// [xmusic v0.4.470] 在线音源下拉：横屏并入顶部单行，竖屏独占紧凑一行。
+  /// [xmusic v0.4.474] 下拉菜单在 overlay 中不继承顶部 textScaler：逐项固定 1.0/14px。
   Widget _sourceDropdown() {
+    DropdownMenuItem<String> item(String value, String label) => DropdownMenuItem<String>(
+          value: value,
+          child: Text(label,
+              textScaler: TextScaler.linear(1.0),
+              style: const TextStyle(fontSize: 14)),
+        );
     return DropdownButton<String>(
       value: _onlineSource,
       isDense: true,
       isExpanded: true,
-      items: const [
-        DropdownMenuItem(value: 'all', child: Text('全部音源')),
-        DropdownMenuItem(value: 'netease', child: Text('网易云')),
-        DropdownMenuItem(value: 'lx', child: Text('LX聚合')),
-        DropdownMenuItem(value: 'qq', child: Text('QQ音乐')),
-        DropdownMenuItem(value: 'kuwo', child: Text('酷我')),
-        DropdownMenuItem(value: 'kugou', child: Text('酷狗')),
-        DropdownMenuItem(value: 'aggregate', child: Text('聚合API')),
-        DropdownMenuItem(value: 'joox', child: Text('JOOX')),
-        DropdownMenuItem(value: 'tidal', child: Text('tidal')),
-        DropdownMenuItem(value: 'spotify', child: Text('spotify')),
-        DropdownMenuItem(value: 'ytmusic', child: Text('ytmusic')),
-        DropdownMenuItem(value: 'qobuz', child: Text('qobuz')),
-        DropdownMenuItem(value: 'deezer', child: Text('deezer')),
-        DropdownMenuItem(value: 'apple', child: Text('Apple')),
-        DropdownMenuItem(value: 'migu', child: Text('咪咕')),
-        DropdownMenuItem(value: 'ximalaya', child: Text('喜马拉雅'))
+      itemHeight: 30,
+      menuMaxHeight: 280,
+      style: const TextStyle(fontSize: 14),
+      items: [
+        item('all', '全部音源'),
+        item('netease', '网易云'),
+        item('lx', 'LX聚合'),
+        item('qq', 'QQ音乐'),
+        item('kuwo', '酷我'),
+        item('kugou', '酷狗'),
+        item('aggregate', '聚合API'),
+        item('joox', 'JOOX'),
+        item('tidal', 'tidal'),
+        item('spotify', 'spotify'),
+        item('ytmusic', 'ytmusic'),
+        item('qobuz', 'qobuz'),
+        item('deezer', 'deezer'),
+        item('apple', 'Apple'),
+        item('migu', '咪咕'),
+        item('ximalaya', '喜马拉雅'),
       ],
       onChanged: (v) {
         if (v == null) return;
@@ -527,9 +536,9 @@ class _SearchPageState extends State<SearchPage> {
                       ),
                     SegmentedButton<int>(
                       segments: const [
-                        ButtonSegment(value: 0, label: Text('本地')),
-                        ButtonSegment(value: 1, label: Text('NAS')),
                         ButtonSegment(value: 2, label: Text('在线')),
+                        ButtonSegment(value: 1, label: Text('NAS')),
+                        ButtonSegment(value: 0, label: Text('本地')),
                       ],
                       selected: {_mode},
                       showSelectedIcon: false,
