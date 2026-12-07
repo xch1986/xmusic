@@ -436,45 +436,71 @@ class _SearchPageState extends State<SearchPage> {
         .showSnackBar(SnackBar(content: Text(msg)));
   }
 
-  /// [xmusic v0.4.474] 下拉菜单在 overlay 中不继承顶部 textScaler：逐项固定 1.0/14px。
+  /// [xmusic v0.4.477] 音源下拉改用 PopupMenuButton：
+  /// 原 DropdownButton 弹层取主题半透明 canvasColor（浅色下接近白），
+  /// 菜单项文字又继承 DefaultTextStyle 的白色描边光晕 -> 白底白字完全看不清。
+  /// 这里显式给不透明背景(surface) + 明确文字色(onSurface)，浅色主题深字白底、
+  /// 深色主题浅字黑底，两边都清晰；菜单项固定 textScaler 1.0 / 14px / 行高 30。
   Widget _sourceDropdown() {
-    DropdownMenuItem<String> item(String value, String label) => DropdownMenuItem<String>(
-          value: value,
-          child: Text(label,
-              textScaler: TextScaler.linear(1.0),
-              style: const TextStyle(fontSize: 14)),
-        );
-    return DropdownButton<String>(
-      value: _onlineSource,
-      isDense: true,
-      isExpanded: true,
-      itemHeight: 30,
-      menuMaxHeight: 280,
-      style: const TextStyle(fontSize: 14),
-      items: [
-        item('all', '全部音源'),
-        item('netease', '网易云'),
-        item('lx', 'LX聚合'),
-        item('qq', 'QQ音乐'),
-        item('kuwo', '酷我'),
-        item('kugou', '酷狗'),
-        item('aggregate', '聚合API'),
-        item('joox', 'JOOX'),
-        item('tidal', 'tidal'),
-        item('spotify', 'spotify'),
-        item('ytmusic', 'ytmusic'),
-        item('qobuz', 'qobuz'),
-        item('deezer', 'deezer'),
-        item('apple', 'Apple'),
-        item('migu', '咪咕'),
-        item('ximalaya', '喜马拉雅'),
-      ],
-      onChanged: (v) {
+    const labels = <String, String>{
+      'all': '全部音源',
+      'netease': '网易云',
+      'lx': 'LX聚合',
+      'qq': 'QQ音乐',
+      'kuwo': '酷我',
+      'kugou': '酷狗',
+      'aggregate': '聚合API',
+      'joox': 'JOOX',
+      'tidal': 'tidal',
+      'spotify': 'spotify',
+      'ytmusic': 'ytmusic',
+      'qobuz': 'qobuz',
+      'deezer': 'deezer',
+      'apple': 'Apple',
+      'migu': '咪咕',
+      'ximalaya': '喜马拉雅',
+    };
+    final cs = Theme.of(context).colorScheme;
+    final fg = cs.onSurface;
+    return PopupMenuButton<String>(
+      tooltip: '选择音源',
+      // 弹层不透明，保证与文字对比度
+      color: cs.surface,
+      elevation: 8,
+      position: PopupMenuPosition.under,
+      onSelected: (v) {
         if (v == null) return;
         setState(() => _onlineSource = v);
         _saveOnlineSource(v);
         _search();
       },
+      itemBuilder: (ctx) => [
+        for (final e in labels.entries)
+          PopupMenuItem<String>(
+            value: e.key,
+            height: 30,
+            child: Text(
+              e.value,
+              textScaler: TextScaler.linear(1.0),
+              style: TextStyle(fontSize: 14, color: fg, shadows: const []),
+            ),
+          ),
+      ],
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Flexible(
+            child: Text(
+              labels[_onlineSource] ?? '全部音源',
+              textScaler: TextScaler.linear(1.0),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 14, color: fg),
+            ),
+          ),
+          const Icon(Icons.arrow_drop_down_rounded, size: 18),
+        ],
+      ),
     );
   }
 

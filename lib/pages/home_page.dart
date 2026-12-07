@@ -645,9 +645,7 @@ class _HomePageState extends State<HomePage> {
                   Builder(builder: (_) {
                     final chips = <Widget>[
                       for (var i = 0;
-                          i < (mq.size.width > mq.size.height
-                              ? (_qqCategories.length > 5 ? 5 : _qqCategories.length)
-                              : (_qqCategories.length > 4 ? 4 : _qqCategories.length));
+                          i < (_qqCategories.length > 5 ? 5 : _qqCategories.length);
                           i++)
                         TvFocus(
                           enabled: true,
@@ -672,8 +670,7 @@ class _HomePageState extends State<HomePage> {
                             },
                           ),
                         ),
-                      if (_qqCategories.length >
-                          (mq.size.width > mq.size.height ? 5 : 4))
+                      if (_qqCategories.length > 5)
                         TvFocus(
                           focusNode: _playlistCatFocus,
                           onSelect: () => setState(() =>
