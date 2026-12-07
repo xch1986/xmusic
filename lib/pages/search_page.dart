@@ -438,6 +438,39 @@ class _SearchPageState extends State<SearchPage> {
         .showSnackBar(SnackBar(content: Text(msg)));
   }
 
+  /// [xmusic v0.4.470] 在线音源下拉：横屏并入顶部单行，竖屏独占紧凑一行。
+  Widget _sourceDropdown() {
+    return DropdownButton<String>(
+      value: _onlineSource,
+      isDense: true,
+      isExpanded: true,
+      items: const [
+        DropdownMenuItem(value: 'all', child: Text('全部音源')),
+        DropdownMenuItem(value: 'netease', child: Text('网易云')),
+        DropdownMenuItem(value: 'lx', child: Text('LX聚合')),
+        DropdownMenuItem(value: 'qq', child: Text('QQ音乐')),
+        DropdownMenuItem(value: 'kuwo', child: Text('酷我')),
+        DropdownMenuItem(value: 'kugou', child: Text('酷狗')),
+        DropdownMenuItem(value: 'aggregate', child: Text('聚合API')),
+        DropdownMenuItem(value: 'joox', child: Text('JOOX')),
+        DropdownMenuItem(value: 'tidal', child: Text('tidal')),
+        DropdownMenuItem(value: 'spotify', child: Text('spotify')),
+        DropdownMenuItem(value: 'ytmusic', child: Text('ytmusic')),
+        DropdownMenuItem(value: 'qobuz', child: Text('qobuz')),
+        DropdownMenuItem(value: 'deezer', child: Text('deezer')),
+        DropdownMenuItem(value: 'apple', child: Text('Apple')),
+        DropdownMenuItem(value: 'migu', child: Text('咪咕')),
+        DropdownMenuItem(value: 'ximalaya', child: Text('喜马拉雅'))
+      ],
+      onChanged: (v) {
+        if (v == null) return;
+        setState(() => _onlineSource = v);
+        _saveOnlineSource(v);
+        _search();
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     // [xmusic] 车机横屏：空 AppBar 标题区压到 0，去掉顶部「状态栏」留白。
@@ -455,105 +488,101 @@ class _SearchPageState extends State<SearchPage> {
       ),
       body: Column(
         children: [
+          // [xmusic v0.4.470] 搜索框 + 本地/NAS/在线 + 横屏音源下拉合并为一行。
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-            child: Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: _query,
-                    autofocus: true,
-                    onChanged: _onChanged,
-                    decoration: const InputDecoration(
-                      hintText: '搜索歌曲 / 专辑 / 歌手',
-                      border: InputBorder.none,
+            padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
+            child: MediaQuery(
+              data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(1.0)),
+              child: SizedBox(
+                height: 36,
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: _query,
+                        autofocus: true,
+                        onChanged: _onChanged,
+                        decoration: const InputDecoration(
+                          hintText: '搜索歌曲 / 专辑 / 歌手',
+                          border: InputBorder.none,
+                          isDense: true,
+                          contentPadding: EdgeInsets.symmetric(vertical: 6),
+                        ),
+                        textInputAction: TextInputAction.search,
+                        onSubmitted: (_) => _search(),
+                      ),
                     ),
-                    textInputAction: TextInputAction.search,
-                    onSubmitted: (_) => _search(),
-                  ),
-                ),
-                if (_query.text.isNotEmpty)
-                  IconButton(
-                    icon: const Icon(Icons.clear),
-                    onPressed: () {
-                      _query.clear();
-                      setState(() {
-                        _results = null;
-                        _external = null;
-                        _error = null;
-                      });
-                    },
-                  ),
-              ],
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
-            child: SegmentedButton<int>(
-              segments: const [
-                ButtonSegment(
-                  value: 0,
-                  label: Text('本地'),
-                  icon: Icon(Icons.folder_rounded),
-                ),
-                ButtonSegment(
-                  value: 1,
-                  label: Text('NAS'),
-                  icon: Icon(Icons.dns_outlined),
-                ),
-                ButtonSegment(
-                  value: 2,
-                  label: Text('在线'),
-                  icon: Icon(Icons.public_rounded),
-                ),
-              ],
-              selected: {_mode},
-              onSelectionChanged: (s) {
-                setState(() => _mode = s.first);
-                _search();
-
-              },
-            ),
-          ),
-          if (_mode == 2)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
-              child: Row(
-                children: [
-                  const Icon(Icons.filter_alt_outlined, size: 18),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: DropdownButton<String>(
-                      value: _onlineSource,
-                      isDense: true,
-                      isExpanded: true,
-                      items: const [
-                        DropdownMenuItem(value: 'all', child: Text('全部音源')),
-                        DropdownMenuItem(value: 'netease', child: Text('网易云')),
-                        DropdownMenuItem(value: 'lx', child: Text('LX聚合')),
-                        DropdownMenuItem(value: 'qq', child: Text('QQ音乐')),
-                        DropdownMenuItem(value: 'kuwo', child: Text('酷我')),
-                        DropdownMenuItem(value: 'kugou', child: Text('酷狗')),
-                        DropdownMenuItem(value: 'aggregate', child: Text('聚合API')),
-                        DropdownMenuItem(value: 'joox', child: Text('JOOX')),
-                        DropdownMenuItem(value: 'tidal', child: Text('tidal')),
-                        DropdownMenuItem(value: 'spotify', child: Text('spotify')),
-                        DropdownMenuItem(value: 'ytmusic', child: Text('ytmusic')),
-                        DropdownMenuItem(value: 'qobuz', child: Text('qobuz')),
-                        DropdownMenuItem(value: 'deezer', child: Text('deezer')),
-                        DropdownMenuItem(value: 'apple', child: Text('Apple')),
-                        DropdownMenuItem(value: 'migu', child: Text('咪咕')),
-                        DropdownMenuItem(value: 'ximalaya', child: Text('喜马拉雅'))
+                    if (_query.text.isNotEmpty)
+                      IconButton(
+                        icon: const Icon(Icons.clear, size: 18),
+                        iconSize: 18,
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+                        onPressed: () {
+                          _query.clear();
+                          setState(() {
+                            _results = null;
+                            _external = null;
+                            _error = null;
+                          });
+                        },
+                      ),
+                    SegmentedButton<int>(
+                      segments: const [
+                        ButtonSegment(value: 0, label: Text('本地')),
+                        ButtonSegment(value: 1, label: Text('NAS')),
+                        ButtonSegment(value: 2, label: Text('在线')),
                       ],
-                      onChanged: (v) {
-                        if (v == null) return;
-                        setState(() => _onlineSource = v);
-                        _saveOnlineSource(v);
+                      selected: {_mode},
+                      showSelectedIcon: false,
+                      visualDensity: VisualDensity.compact,
+                      style: ButtonStyle(
+                        minimumSize: WidgetStatePropertyAll(Size(0, 32)),
+                        padding: WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 10)),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        shape: WidgetStatePropertyAll(
+                          RoundedRectangleBorder(
+                            borderRadius: BorderRadius.all(Radius.circular(10)),
+                          ),
+                        ),
+                      ),
+                      onSelectionChanged: (s) {
+                        setState(() => _mode = s.first);
                         _search();
                       },
                     ),
+                    if (_mode == 2 && carLand)
+                      SizedBox(
+                        width: 130,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(Icons.filter_alt_outlined, size: 16),
+                            const SizedBox(width: 2),
+                            Expanded(child: _sourceDropdown()),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          if (_mode == 2 && !carLand)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 2, 12, 0),
+              child: MediaQuery(
+                data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(1.0)),
+                child: SizedBox(
+                  height: 30,
+                  child: Row(
+                    children: [
+                      const Icon(Icons.filter_alt_outlined, size: 16),
+                      const SizedBox(width: 4),
+                      Expanded(child: _sourceDropdown()),
+                    ],
                   ),
-                ],
+                ),
               ),
             ),
           Expanded(
