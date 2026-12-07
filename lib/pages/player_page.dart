@@ -1729,11 +1729,10 @@ class _LyricsViewState extends State<LyricsView> {
 
         return LayoutBuilder(
           builder: (context, constraints) {
-            // 已唱行折叠为零高不再占位：当前行贴近顶部（约 1.1 行留白），
-            // 不再按「已唱1行」预留大段空白（重进/跟随时歌词上方不再空一大截）
+            // [xmusic v0.4.471] 顶部保留已播的上一句：当前行下移到约 2.1 行处。
             final _rowH = (_baseFontSize * 1.4 + 18) * fontScale;
-            _anchor = (_rowH * 1.1) / constraints.maxHeight;
-            _anchor = _anchor.clamp(0.02, 0.20);
+            _anchor = (_rowH * (_current > 0 ? 2.1 : 1.1)) / constraints.maxHeight;
+            _anchor = _anchor.clamp(0.02, 0.32);
             return ScrollablePositionedList.builder(
               itemScrollController: _scroll,
               itemCount: lines.length,
@@ -1746,8 +1745,8 @@ class _LyricsViewState extends State<LyricsView> {
               itemBuilder: (context, i) {
                 final line = lines[i];
                 final active = !synced || i == _current;
-                // 当前行以上的已唱歌词不占位（折叠隐藏）
-                if (synced && i < _current) {
+                // [xmusic v0.4.471] 顶部保留已播的上一句；更早的已唱行折叠为零高。
+                if (synced && i < _current - 1) {
                   return const SizedBox.shrink();
                 }
                 // 歌词细描边：浅色底黑边/深色底亮边（轻量，保证白色歌词可读又不压字）
