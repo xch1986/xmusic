@@ -533,7 +533,6 @@ class _SearchPageState extends State<SearchPage> {
                       ],
                       selected: {_mode},
                       showSelectedIcon: false,
-                      visualDensity: VisualDensity.compact,
                       style: ButtonStyle(
                         minimumSize: WidgetStatePropertyAll(Size(0, 32)),
                         padding: WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 10)),
