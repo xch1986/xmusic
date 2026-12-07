@@ -462,11 +462,8 @@ class _HomePageState extends State<HomePage> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Wrap(
-                            spacing: 8,
-                            runSpacing: 4,
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            children: [
+                          Builder(builder: (_) {
+                            final chips = <Widget>[
                               for (var i = 0; i < (groups.length > 5 ? 5 : groups.length); i++)
                                 TvFocus(
                                   onSelect: () {
@@ -522,8 +519,21 @@ class _HomePageState extends State<HomePage> {
                                     ),
                                   ),
                                 ),
-                            ],
-                          ),
+                            ];
+                            return mq.size.width > mq.size.height
+                                ? Row(
+                                    children: [
+                                      for (final c in chips)
+                                        Expanded(child: Center(child: c)),
+                                    ],
+                                  )
+                                : Wrap(
+                                    spacing: 8,
+                                    runSpacing: 4,
+                                    crossAxisAlignment: WrapCrossAlignment.center,
+                                    children: chips,
+                                  );
+                          }),
                           if (_radioGroupsExpanded && groups.length > 5)
                             Container(
                               margin: const EdgeInsets.only(top: 4),
@@ -632,11 +642,8 @@ class _HomePageState extends State<HomePage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 4,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
+                  Builder(builder: (_) {
+                    final chips = <Widget>[
                       for (var i = 0;
                           i < (mq.size.width > mq.size.height
                               ? (_qqCategories.length > 5 ? 5 : _qqCategories.length)
@@ -697,8 +704,21 @@ class _HomePageState extends State<HomePage> {
                             ),
                           ),
                         ),
-                    ],
-                  ),
+                    ];
+                    return mq.size.width > mq.size.height
+                        ? Row(
+                            children: [
+                              for (final c in chips)
+                                Expanded(child: Center(child: c)),
+                            ],
+                          )
+                        : Wrap(
+                            spacing: 8,
+                            runSpacing: 4,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: chips,
+                          );
+                  }),
                   if (_playlistCatsExpanded &&
                       _qqCategories.length >
                           (mq.size.width > mq.size.height ? 5 : 4))
