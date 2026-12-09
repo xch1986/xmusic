@@ -108,10 +108,17 @@ class _PlayerPageState extends State<PlayerPage> {
       ),
       builder: (ctx) => ListenableBuilder(
         listenable: s,
-        builder: (context, _) => SafeArea(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(20, 10, 20, 28),
-            child: Column(
+        builder: (context, _) => MediaQuery(
+          // [xmusic v0.4.481] 布局面板在车机上被系统字体放大撑爆，固定 1.0 缩放
+          data: MediaQuery.of(context)
+              .copyWith(textScaler: const TextScaler.linear(1.0)),
+          child: SafeArea(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(28, 10, 28, 28),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 760),
+                  child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -120,14 +127,14 @@ class _PlayerPageState extends State<PlayerPage> {
                       color: Theme.of(context).colorScheme.primary),
                   const SizedBox(width: 10),
                   Text('播放界面布局',
-                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
                   const Spacer(),
                   IconButton(
                       icon: const Icon(Icons.close),
                       onPressed: () => Navigator.pop(ctx)),
                 ]),
                 const Text('1.00× = 你的默认基线（已固化为软件默认）；调完即时生效并保存。',
-                    style: TextStyle(fontSize: 12, color: Colors.grey)),
+                    style: TextStyle(fontSize: 11, color: Colors.grey)),
                 const SizedBox(height: 6),
                 _groupTitle('封面'),
                 Padding(
@@ -135,12 +142,12 @@ class _PlayerPageState extends State<PlayerPage> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      const Text('封面样式', style: TextStyle(fontSize: 14)),
+                      const Text('封面样式', style: TextStyle(fontSize: 13)),
                       const SizedBox(height: 4),
                       Wrap(spacing: 8, runSpacing: 6, children: [
-                        _coverStyleChip(s, 'classic', '经典'),
-                        _coverStyleChip(s, 'vinyl', '唱片'),
                         _coverStyleChip(s, 'iphone', 'iPhone'),
+                        _coverStyleChip(s, 'discStatic', '静态唱片'),
+                        _coverStyleChip(s, 'discSpin', '动态唱片'),
                       ]),
                     ],
                   ),
@@ -214,14 +221,16 @@ class _PlayerPageState extends State<PlayerPage> {
                   icon: const Icon(Icons.ios_share_rounded),
                   label: const Text('导出设置'),
                 ),
-              ],
+                     ],
+                  ),
+                ),
+              ),
             ),
           ),
         ),
       ),
     );
   }
-
   /// 导出当前全部可调设置（JSON 文本弹窗，可复制）；用于把调好的值设为软件默认值。
   void _showExportDialog(BuildContext ctx, AppSettings s) {
     final text = s.exportSettingsJson();
@@ -273,11 +282,11 @@ class _PlayerPageState extends State<PlayerPage> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(children: [
-            Text(label, style: const TextStyle(fontSize: 14)),
+            Text(label, style: const TextStyle(fontSize: 13)),
             const Spacer(),
             Text(shown,
                 style: TextStyle(
-                    fontSize: 13,
+                    fontSize: 12,
                     color: Theme.of(ctx).colorScheme.primary)),
           ]),
           TvSlider(
@@ -301,10 +310,10 @@ class _PlayerPageState extends State<PlayerPage> {
       padding: const EdgeInsets.symmetric(vertical: 2),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
-          Text(label, style: const TextStyle(fontSize: 13)),
+          Text(label, style: const TextStyle(fontSize: 12)),
           const Spacer(),
           Text('${rel.toStringAsFixed(2)}×',
-              style: TextStyle(fontSize: 12, color: Theme.of(ctx).colorScheme.primary)),
+              style: TextStyle(fontSize: 11, color: Theme.of(ctx).colorScheme.primary)),
         ]),
         TvSlider(
           value: value.clamp(0.3, 3.0).toDouble(),
@@ -326,10 +335,10 @@ class _PlayerPageState extends State<PlayerPage> {
       padding: const EdgeInsets.symmetric(vertical: 2),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
-          Text(label, style: const TextStyle(fontSize: 13)),
+          Text(label, style: const TextStyle(fontSize: 12)),
           const Spacer(),
           Text('${rel.toStringAsFixed(2)}× (${value.toStringAsFixed(0)}%)',
-              style: TextStyle(fontSize: 12, color: Theme.of(ctx).colorScheme.primary)),
+              style: TextStyle(fontSize: 11, color: Theme.of(ctx).colorScheme.primary)),
         ]),
         TvSlider(
           value: value.clamp(2.0, 80.0).toDouble(),
@@ -346,7 +355,7 @@ class _PlayerPageState extends State<PlayerPage> {
   Widget _groupTitle(String t) => Padding(
         padding: const EdgeInsets.only(top: 10, bottom: 2),
         child: Text('— $t —',
-            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
       );
 
   /// 横屏双轴分组滑块：组内总和恒 100%，此消彼长（x 轴/ y 轴各一组）；显示相对基线倍率+百分比。
@@ -359,10 +368,10 @@ class _PlayerPageState extends State<PlayerPage> {
       padding: const EdgeInsets.symmetric(vertical: 2),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
-          Text(label, style: const TextStyle(fontSize: 13)),
+          Text(label, style: const TextStyle(fontSize: 12)),
           const Spacer(),
           Text('${rel.toStringAsFixed(2)}× (${value.toStringAsFixed(0)}%)',
-              style: TextStyle(fontSize: 12, color: Theme.of(ctx).colorScheme.primary)),
+              style: TextStyle(fontSize: 11, color: Theme.of(ctx).colorScheme.primary)),
         ]),
         TvSlider(
           value: value.clamp(2.0, 92.0).toDouble(),
@@ -542,9 +551,15 @@ class _PlayerPageState extends State<PlayerPage> {
         coverUrl: song.coverUrl,
         size: s,
         requestSize: 600);
-    if (style == 'vinyl') {
-      // 封面作为唱片标签嵌入盘面，封面+唱片一体整体旋转（复用 _CdDisc：凹槽+反光+中心孔+卡针）
-      return _CdDisc(cover: cov, size: s * 0.86, spinning: playing);
+    if (style == 'discStatic' || style == 'discSpin') {
+      // [xmusic v0.4.481] 黑胶唱片：封面嵌入中心标签。
+      // 静态唱片 = 盘面不转；动态唱片 = 播放时封面与盘面整体旋转。
+      return _CdDisc(
+        cover: cov,
+        size: s * 0.86,
+        spinning: playing,
+        rotating: style == 'discSpin',
+      );
     }
     if (style == 'iphone') {
       return Container(
@@ -1873,13 +1888,21 @@ class _SpinRotatorState extends State<_SpinRotator> with SingleTickerProviderSta
 /// [xmusic] 2026-09-27 黑胶唱片：黑色盘面 + 凹槽纹 + 专辑封面(留边) + 反光 + 中心孔，
 /// 播放时整体旋转；叠加识别卡针（播放落下搭在唱片上，暂停抬起）。
 class _CdDisc extends StatelessWidget {
-  const _CdDisc({super.key, required this.cover, required this.size, required this.spinning});
+  const _CdDisc({
+    super.key,
+    required this.cover,
+    required this.size,
+    required this.spinning,
+    this.rotating = true,
+  });
   /// 专辑封面（已按 label 尺寸构建，label ≈ size*0.76）
   final Widget cover;
   /// 唱片直径
   final double size;
-  /// 播放中（驱动旋转 + 卡针落下）
+  /// 播放中（驱动卡针落下）
   final bool spinning;
+  /// [xmusic v0.4.481] 盘面是否旋转（静态唱片 = false，播放中也不转）
+  final bool rotating;
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -1904,27 +1927,58 @@ class _CdDisc extends StatelessWidget {
               ),
             ),
           ),
-          // 旋转的 CD 唱片
+          // 旋转的 CD 唱片（静态唱片：spinning && rotating = false，盘面静止）
           _SpinRotator(
-            spinning: spinning,
+            spinning: spinning && rotating,
             child: Stack(
               alignment: Alignment.center,
               children: [
-                // 黑胶盘面（黑胶唱片本体）
+                // [xmusic v0.4.481] 半透明黑胶盘面：中心略透，能透出底层封面玻璃
                 Container(
                   width: size, height: size,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     gradient: const RadialGradient(
-                      colors: [Color(0xFF23262B), Color(0xFF0D0F12), Color(0xFF16181C), Color(0xFF0A0B0D)],
-                      stops: [0.0, 0.4, 0.72, 1.0],
+                      colors: [
+                        Color(0xE61A1D24),
+                        Color(0xC00D0F13),
+                        Color(0xA80A0B0E),
+                        Color(0xD90A0B0D),
+                      ],
+                      stops: [0.0, 0.34, 0.70, 1.0],
                     ),
-                    boxShadow: [BoxShadow(color: Colors.black54, blurRadius: 26, offset: const Offset(0, 12))],
+                    boxShadow: [
+                      BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.45),
+                          blurRadius: 26,
+                          offset: const Offset(0, 12)),
+                      BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.25),
+                          blurRadius: 60,
+                          spreadRadius: -6,
+                          offset: const Offset(0, 18)),
+                    ],
                   ),
                 ),
-                // 黑胶凹槽纹
+                // 黑胶凹槽纹：双层明暗交替，靠近外圈更密
                 Positioned.fill(
                   child: IgnorePointer(child: CustomPaint(painter: _VinylGroovesPainter(size: size))),
+                ),
+                // 中心标签金属亮环（包住封面边缘）
+                Container(
+                  width: size * 0.66,
+                  height: size * 0.66,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                        color: Colors.white.withValues(alpha: 0.16), width: 1.1),
+                    boxShadow: [
+                      BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.35),
+                          blurRadius: 8,
+                          spreadRadius: 1),
+                    ],
+                  ),
                 ),
                 // 专辑封面：居中并留出金属边 = CD 盘面
                 Padding(
@@ -1951,6 +2005,18 @@ class _CdDisc extends StatelessWidget {
                     ),
                   ),
                 ),
+                // [xmusic v0.4.481] 外缘高光圈：黑胶边缘的一圈反光，提升质感
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: Container(
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                            color: Colors.white.withValues(alpha: 0.12), width: 1.4),
+                      ),
+                    ),
+                  ),
+                ),
                 // 中心孔
                 Container(
                   width: size * 0.055, height: size * 0.055,
@@ -1969,20 +2035,36 @@ class _CdDisc extends StatelessWidget {
     );
   }
 }
-/// 黑胶唱片纹：同心凹槽细环。
+/// 黑胶唱片纹：同心凹槽细环（双层明暗交替 + 外缘加密）。
 class _VinylGroovesPainter extends CustomPainter {
   _VinylGroovesPainter({required this.size});
   final double size;
   @override
   void paint(Canvas canvas, Size s) {
     final c = size / 2;
-    final paint = Paint()
-      ..color = const Color(0xFF3A3D45).withValues(alpha: 0.4)
+    final bright = Paint()
+      ..color = const Color(0xFF7C8698).withValues(alpha: 0.16)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 0.8;
+    final dark = Paint()
+      ..color = Colors.black.withValues(alpha: 0.42)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 0.9;
+    double r = size * 0.335;
+    var flip = false;
+    while (r < size * 0.485) {
+      canvas.drawCircle(Offset(c, c), r, flip ? bright : dark);
+      // 外圈间距更密，模拟真实黑胶压纹
+      r += size * (0.0135 + 0.00012 * (r / size));
+      flip = !flip;
+    }
+    // 标签区外缘两道细高光
+    final edge = Paint()
+      ..color = Colors.white.withValues(alpha: 0.07)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 0.7;
-    for (double r = size * 0.18; r < size * 0.48; r += size * 0.022) {
-      canvas.drawCircle(Offset(c, c), r, paint);
-    }
+    canvas.drawCircle(Offset(c, c), size * 0.330, edge);
+    canvas.drawCircle(Offset(c, c), size * 0.3335, edge);
   }
   @override
   bool shouldRepaint(_VinylGroovesPainter old) => old.size != size;

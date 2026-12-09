@@ -428,7 +428,7 @@ class AppSettings extends ChangeNotifier {
     await _applyEq();
     notifyListeners();
   }
-  // ---- 封面样式：classic 经典 / vinyl 唱片 / iphone ----
+  // ---- 封面样式：iphone / discStatic 静态唱片 / discSpin 动态唱片 ----
   String _coverStyle = defaultCoverStyle;
   String get coverStyle => _coverStyle;
   Future<void> setCoverStyle(String v) async {
@@ -702,7 +702,9 @@ class AppSettings extends ChangeNotifier {
     while (_eqCustomGains.length < 5) {
       _eqCustomGains.add(0.0);
     }
-    _coverStyle = _prefs.getString(_kCoverStyle) ?? defaultCoverStyle;
+    final _cs = _prefs.getString(_kCoverStyle) ?? defaultCoverStyle;
+    // [xmusic v0.4.481] 旧封面样式值归一化：classic→iPhone，vinyl→动态唱片
+    _coverStyle = _cs == 'classic' ? 'iphone' : (_cs == 'vinyl' ? 'discSpin' : _cs);
     _homeCardScale = _prefs.getDouble('home_card_scale') ?? defaultHomeCardScale;
     _homeTitleFont = _prefs.getDouble('home_title_font') ?? defaultHomeTitleFont;
     _navBarHeightScale = _prefs.getDouble('nav_bar_height_scale') ?? defaultNavBarHeightScale;
