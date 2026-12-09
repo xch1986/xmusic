@@ -39,6 +39,10 @@ class AppSettings extends ChangeNotifier {
   static const _kLyricActive = 'lyric_active';
   static const _kLyricPast = 'lyric_past';
   static const _kLyricFuture = 'lyric_future';
+  static const _kLyricStrokeEnabled = 'lyric_stroke_enabled';
+  static const _kLyricStrokeColor = 'lyric_stroke_color';
+  static const _kLyricStrokeAlpha = 'lyric_stroke_alpha';
+  static const _kLyricStrokeWidth = 'lyric_stroke_width';
   static const _kAutoPlay = 'auto_play';
   static const _kDownloadPath = 'download_path';
   static const _kQqCookie = 'qq_cookie';
@@ -114,6 +118,15 @@ class AppSettings extends ChangeNotifier {
   static const int lyricActiveDefault = 0xfffdd475; // 暖黄（当前行）
   static const int lyricPastDefault = 0xffdddddd;   // 浅灰（已唱）
   static const int lyricFutureDefault = 0xff00ff88; // 亮绿（未唱）
+  // ---- 歌词描边 [xmusic v0.4.478] ----
+  static const bool lyricStrokeEnabledDefault = true;
+  static const int lyricStrokeColorDefault = 0; // 0=跟随明暗主题自动
+  static const double lyricStrokeAlphaDefault = 0.28; // 深浅（描边不透明度）
+  static const double lyricStrokeWidthDefault = 1.0; // 粗细（描边偏移半径 px）
+  static const double minLyricStrokeAlpha = 0.0;
+  static const double maxLyricStrokeAlpha = 1.0;
+  static const double minLyricStrokeWidth = 0.0;
+  static const double maxLyricStrokeWidth = 3.0;
 
   late final SharedPreferences _prefs;
 
@@ -137,6 +150,10 @@ class AppSettings extends ChangeNotifier {
   int _lyricActive = lyricActiveDefault;
   int _lyricPast = lyricPastDefault;
   int _lyricFuture = lyricFutureDefault;
+  bool _lyricStrokeEnabled = lyricStrokeEnabledDefault;
+  int _lyricStrokeColor = lyricStrokeColorDefault;
+  double _lyricStrokeAlpha = lyricStrokeAlphaDefault;
+  double _lyricStrokeWidth = lyricStrokeWidthDefault;
   bool _autoPlay = true;
   bool _filterOld = true;
   Set<String> _blacklist = {};
@@ -568,6 +585,10 @@ class AppSettings extends ChangeNotifier {
   int get lyricActive => _lyricActive;
   int get lyricPast => _lyricPast;
   int get lyricFuture => _lyricFuture;
+  bool get lyricStrokeEnabled => _lyricStrokeEnabled;
+  int get lyricStrokeColor => _lyricStrokeColor;
+  double get lyricStrokeAlpha => _lyricStrokeAlpha;
+  double get lyricStrokeWidth => _lyricStrokeWidth;
   bool get autoPlay => _autoPlay;
   bool get filterOld => _filterOld;
   int get oldYear => _oldYear;
@@ -623,6 +644,12 @@ class AppSettings extends ChangeNotifier {
     _lyricActive = _prefs.getInt(_kLyricActive) ?? lyricActiveDefault;
     _lyricPast = _prefs.getInt(_kLyricPast) ?? lyricPastDefault;
     _lyricFuture = _prefs.getInt(_kLyricFuture) ?? lyricFutureDefault;
+    _lyricStrokeEnabled = _prefs.getBool(_kLyricStrokeEnabled) ?? lyricStrokeEnabledDefault;
+    _lyricStrokeColor = _prefs.getInt(_kLyricStrokeColor) ?? lyricStrokeColorDefault;
+    _lyricStrokeAlpha = (_prefs.getDouble(_kLyricStrokeAlpha) ?? lyricStrokeAlphaDefault)
+        .clamp(minLyricStrokeAlpha, maxLyricStrokeAlpha);
+    _lyricStrokeWidth = (_prefs.getDouble(_kLyricStrokeWidth) ?? lyricStrokeWidthDefault)
+        .clamp(minLyricStrokeWidth, maxLyricStrokeWidth);
     _autoPlay = _prefs.getBool(_kAutoPlay) ?? true;
     _filterOld = _prefs.getBool(_kFilterOld) ?? true;
     _oldYear = _prefs.getInt(_kOldYear) ?? 1995;
@@ -852,6 +879,20 @@ class AppSettings extends ChangeNotifier {
     await _prefs.setInt(_kLyricActive, _lyricActive);
     await _prefs.setInt(_kLyricPast, _lyricPast);
     await _prefs.setInt(_kLyricFuture, _lyricFuture);
+  }
+
+  Future<void> setLyricStroke({
+    bool? enabled, int? color, double? alpha, double? width,
+  }) async {
+    if (enabled != null) _lyricStrokeEnabled = enabled;
+    if (color != null) _lyricStrokeColor = color;
+    if (alpha != null) _lyricStrokeAlpha = alpha.clamp(minLyricStrokeAlpha, maxLyricStrokeAlpha);
+    if (width != null) _lyricStrokeWidth = width.clamp(minLyricStrokeWidth, maxLyricStrokeWidth);
+    notifyListeners();
+    await _prefs.setBool(_kLyricStrokeEnabled, _lyricStrokeEnabled);
+    await _prefs.setInt(_kLyricStrokeColor, _lyricStrokeColor);
+    await _prefs.setDouble(_kLyricStrokeAlpha, _lyricStrokeAlpha);
+    await _prefs.setDouble(_kLyricStrokeWidth, _lyricStrokeWidth);
   }
 
   Future<void> setAutoPlay(bool v) async {

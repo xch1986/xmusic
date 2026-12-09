@@ -1749,11 +1749,22 @@ class _LyricsViewState extends State<LyricsView> {
                 if (synced && i < _current - 1) {
                   return const SizedBox.shrink();
                 }
-                // 歌词细描边：浅色底黑边/深色底亮边（轻量，保证白色歌词可读又不压字）
+                // [xmusic v0.4.478] 歌词描边：颜色/深浅/粗细均由设置控制。
                 final isDark = Theme.of(context).brightness == Brightness.dark;
-                final stroke = isDark
-                    ? Colors.white.withValues(alpha: 0.12)
-                    : Colors.black.withValues(alpha: 0.28);
+                final _sc = widget.settings;
+                final strokeColor = _sc.lyricStrokeColor != 0
+                    ? Color(_sc.lyricStrokeColor)
+                    : (isDark ? Colors.white : Colors.black);
+                final stroke = strokeColor.withValues(alpha: _sc.lyricStrokeAlpha);
+                final sw = _sc.lyricStrokeWidth;
+                final strokeShadows = _sc.lyricStrokeEnabled && sw > 0
+                    ? <Shadow>[
+                        Shadow(color: stroke, blurRadius: 0, offset: Offset(sw, sw)),
+                        Shadow(color: stroke, blurRadius: 0, offset: Offset(-sw, -sw)),
+                        Shadow(color: stroke, blurRadius: 0, offset: Offset(sw, -sw)),
+                        Shadow(color: stroke, blurRadius: 0, offset: Offset(-sw, sw)),
+                      ]
+                    : <Shadow>[];
 
                 return Padding(
                   padding: EdgeInsets.symmetric(
@@ -1765,8 +1776,7 @@ class _LyricsViewState extends State<LyricsView> {
                         height: 1.4,
                         fontWeight: active ? FontWeight.w700 : FontWeight.w500,
                         shadows: [
-                          Shadow(color: stroke, blurRadius: 0, offset: const Offset(1.0, 1.0)),
-                          Shadow(color: stroke, blurRadius: 0, offset: const Offset(-1.0, -1.0)),
+                          ...strokeShadows,
                           const Shadow(color: Colors.black26, blurRadius: 4),
                         ],
                         color: active

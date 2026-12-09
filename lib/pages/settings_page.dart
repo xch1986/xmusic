@@ -61,7 +61,7 @@ class SettingsPage extends StatelessWidget {
 
     final nameCtl = TextEditingController(text: settings.webdavName);
 
-    showDialog(
+    _showAppDialog(
 
       context: context,
 
@@ -135,11 +135,37 @@ class SettingsPage extends StatelessWidget {
 
   static TextStyle _stroke(TextStyle? base) => (base ?? const TextStyle());
 
+  /// [xmusic v0.4.478] 二级菜单统一：半透明 88% + 屏蔽车机字体放大 + 限高屏幕 50%。
+  Future<T?> _showAppDialog<T>({
+    required BuildContext context,
+    required Widget Function(BuildContext) builder,
+  }) {
+    return showDialog<T>(
+      context: context,
+      builder: (ctx) => MediaQuery(
+        data: MediaQuery.of(ctx).copyWith(textScaler: TextScaler.linear(1.0)),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+              maxHeight: MediaQuery.sizeOf(ctx).height * 0.5),
+          child: Theme(
+            data: Theme.of(ctx).copyWith(
+              dialogTheme: DialogThemeData(
+                backgroundColor: Theme.of(ctx).colorScheme.surface.withValues(alpha: 0.88),
+                surfaceTintColor: Colors.transparent,
+              ),
+            ),
+            child: builder(ctx),
+          ),
+        ),
+      ),
+    );
+  }
+
 
 
   void _showBlacklistEditor(BuildContext context, AppSettings settings) {
 
-    showDialog<void>(
+    _showAppDialog<void>(
 
       context: context,
 
@@ -153,7 +179,7 @@ class SettingsPage extends StatelessWidget {
 
             width: double.maxFinite,
 
-            height: 360,
+            height: 300,
 
             child: StatefulBuilder(
 
@@ -285,7 +311,7 @@ class SettingsPage extends StatelessWidget {
 
 
 
-    showDialog(
+    _showAppDialog(
 
       context: context,
 
@@ -415,11 +441,11 @@ class SettingsPage extends StatelessWidget {
 
                   _slider('透明度', alpha, 0, 1, (v) => setD(() => alpha = v)),
 
-                  _slider('色相', hsv.hue, 0, 360, (v) => setD(() => hsv = HSVColor.fromAHSV(alpha, v / 360.0, hsv.saturation, hsv.value))),
+                  _slider('色相', hsv.hue, 0, 360, (v) => setD(() => hsv = HSVColor.fromAHSV(alpha, v, hsv.saturation, hsv.value))),
 
-                  _slider('饱和度', hsv.saturation, 0, 1, (v) => setD(() => hsv = HSVColor.fromAHSV(alpha, hsv.hue / 360.0, v, hsv.value))),
+                  _slider('饱和度', hsv.saturation, 0, 1, (v) => setD(() => hsv = HSVColor.fromAHSV(alpha, hsv.hue, v, hsv.value))),
 
-                  _slider('明度', hsv.value, 0, 1, (v) => setD(() => hsv = HSVColor.fromAHSV(alpha, hsv.hue / 360.0, hsv.saturation, v))),
+                  _slider('明度', hsv.value, 0, 1, (v) => setD(() => hsv = HSVColor.fromAHSV(alpha, hsv.hue, hsv.saturation, v))),
 
                 ],
 
@@ -469,6 +495,73 @@ class SettingsPage extends StatelessWidget {
 
 
 
+  /// [xmusic v0.4.478] 歌词描边摘要。
+  String _lyricStrokeSummary(AppSettings s) {
+    if (!s.lyricStrokeEnabled) return '已关闭';
+    final c = s.lyricStrokeColor != 0 ? '自定义色' : '跟随主题';
+    return '$c · 深浅 ${s.lyricStrokeAlpha.toStringAsFixed(2)} · 粗细 ${s.lyricStrokeWidth.toStringAsFixed(1)}';
+  }
+
+  /// [xmusic v0.4.478] 歌词描边设置面板。
+  void _showLyricStrokeSheet(BuildContext context) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => AnimatedBuilder(
+        animation: settings,
+        builder: (ctx, _) => MediaQuery(
+          data: MediaQuery.of(ctx).copyWith(textScaler: TextScaler.linear(1.0)),
+          child: Container(
+            constraints: BoxConstraints(
+                maxHeight: MediaQuery.sizeOf(ctx).height * 0.5),
+            decoration: BoxDecoration(
+              color: Theme.of(ctx).colorScheme.surface.withValues(alpha: 0.88),
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+            ),
+            child: ListView(
+              shrinkWrap: true,
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              children: [
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(20, 8, 20, 4),
+                  child: Text('歌词描边', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+                ),
+                SwitchListTile(
+                  title: const Text('启用描边'),
+                  value: settings.lyricStrokeEnabled,
+                  onChanged: (v) => settings.setLyricStroke(enabled: v),
+                ),
+                ListTile(
+                  leading: const Icon(Icons.palette),
+                  title: const Text('描边颜色'),
+                  subtitle: const Text('自动 = 深色底白边/浅色底黑边'),
+                  trailing: settings.lyricStrokeColor != 0
+                      ? Container(width: 24, height: 24, decoration: BoxDecoration(color: Color(settings.lyricStrokeColor), borderRadius: BorderRadius.circular(4)))
+                      : const Text('自动'),
+                  onTap: () => _showColorPicker(context, '描边颜色', settings.lyricStrokeColor,
+                      (c) => settings.setLyricStroke(color: c)),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
+                  child: _slider('深浅', settings.lyricStrokeAlpha,
+                      AppSettings.minLyricStrokeAlpha, AppSettings.maxLyricStrokeAlpha,
+                      (v) => settings.setLyricStroke(alpha: v)),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
+                  child: _slider('粗细', settings.lyricStrokeWidth,
+                      AppSettings.minLyricStrokeWidth, AppSettings.maxLyricStrokeWidth,
+                      (v) => settings.setLyricStroke(width: v)),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   /// [xmusic] TV 模式用 TvSlider（左右键调值、上下键交还焦点导航），触屏仍用系统 Slider。
   /// 显示调整子面板：滑块整合于此，点进才能调（防遥控器方向键卡在滑块上）。
   /// 面板半透明（surface 88%），透出底下设置页，方便查看调整效果。
@@ -490,7 +583,7 @@ class SettingsPage extends StatelessWidget {
 
           constraints: BoxConstraints(
 
-              maxHeight: MediaQuery.sizeOf(ctx).height * 0.72),
+              maxHeight: MediaQuery.sizeOf(ctx).height * 0.5),
 
           decoration: BoxDecoration(
 
@@ -830,11 +923,11 @@ class SettingsPage extends StatelessWidget {
 
       child: Row(children: [
 
-        SizedBox(width: 60, child: Text(label, style: _stroke(const TextStyle(fontSize: 13)))),
+        SizedBox(width: 72, child: Text(label, style: _stroke(const TextStyle(fontSize: 13)), maxLines: 1)),
 
         Expanded(child: _tvSlider(value: val, min: min, max: max, onChanged: onChanged)),
 
-        SizedBox(width: 40, child: Text(val.toStringAsFixed(2), style: _stroke(const TextStyle(fontSize: 12)))),
+        SizedBox(width: 56, child: Text(val.toStringAsFixed(2), style: _stroke(const TextStyle(fontSize: 12)), maxLines: 1)),
 
       ]),
 
@@ -1026,6 +1119,26 @@ class SettingsPage extends StatelessWidget {
                 : const Text('默认'),
 
             onTap: () => _showColorPicker(context, '未唱行颜色', settings.lyricFuture, (c) => settings.setLyricColors(future: c)),
+
+          ),
+
+          ListTile(
+
+            leading: const Icon(Icons.color_lens, color: Colors.cyan),
+
+            title: const Text('歌词描边'),
+
+            subtitle: Text(_lyricStrokeSummary(settings)),
+
+            trailing: Switch(
+
+              value: settings.lyricStrokeEnabled,
+
+              onChanged: (v) => settings.setLyricStroke(enabled: v),
+
+            ),
+
+            onTap: () => _showLyricStrokeSheet(context),
 
           ),
 
@@ -1387,7 +1500,7 @@ class SettingsPage extends StatelessWidget {
 
   void _showThemeModeDialog(BuildContext context) {
 
-    showDialog(
+    _showAppDialog(
 
       context: context,
 
@@ -1471,7 +1584,7 @@ class SettingsPage extends StatelessWidget {
 
   void _showSourcesInfo(BuildContext context) {
 
-    showDialog(
+    _showAppDialog(
 
       context: context,
 
@@ -1591,7 +1704,7 @@ class SettingsPage extends StatelessWidget {
 
     final ctl = TextEditingController(text: settings.qqCookie);
 
-    showDialog(
+    _showAppDialog(
 
       context: context,
 
@@ -1783,7 +1896,7 @@ class SettingsPage extends StatelessWidget {
 
     final testing = <String, String>{};
 
-    showDialog(
+    _showAppDialog(
 
       context: context,
 
@@ -2116,7 +2229,7 @@ class _DirectoryPickerSheetState extends State<_DirectoryPickerSheet> {
 
     final ctl = TextEditingController();
 
-    final name = await showDialog<String>(
+    final name = await _showAppDialog<String>(
 
       context: context,
 
