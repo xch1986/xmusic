@@ -2229,7 +2229,7 @@ class _DirectoryPickerSheetState extends State<_DirectoryPickerSheet> {
 
     final ctl = TextEditingController();
 
-    final name = await _showAppDialog<String>(
+    final name = await showDialog<String>(
 
       context: context,
 
