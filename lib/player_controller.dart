@@ -1378,6 +1378,34 @@ class PlayerController extends ChangeNotifier {
 
 
 
+    // [xmusic] 先展示后缓冲：网络慢时先把下一首的媒体项/歌词/封面/染色切过去，
+
+
+
+    // 用户立刻看到切歌反馈，播放地址在后台慢慢解析，解析完再停旧歌播新歌。
+
+
+
+    _updateMediaItem(s);
+
+
+
+    _applyLoopMode();
+
+
+
+    unawaited(refreshCoverTint());
+
+
+
+    _loadLyrics();
+
+
+
+    unawaited(_autoFetchCover());
+
+
+
     String url;
 
 
@@ -1555,26 +1583,6 @@ class PlayerController extends ChangeNotifier {
 
 
     if (_recentIds.length > _recentLimit) _recentIds.removeAt(0);
-
-
-
-    unawaited(refreshCoverTint());
-
-
-
-    _applyLoopMode();
-
-
-
-    _loadLyrics();
-
-
-
-    // 开始播放时若歌曲无封面，自动按歌名+歌手搜索封面（网易云），成功后刷新播放页/通知栏
-
-
-
-    unawaited(_autoFetchCover());
 
 
 
