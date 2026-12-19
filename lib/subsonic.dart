@@ -138,6 +138,22 @@ class Song {
       );
 }
 
+/// [xmusic] 在线低质曲目统一过滤：DJ/串烧/remix/现场/伴奏等版本，以及会员试听短片段(<60秒)。
+/// 时长为 null 时保守保留——很多在线源本身不返回时长，全删会清空列表；这类只剩关键词过滤。
+bool isLowQualityOnlineSong(Song s) {
+  final text = '${s.title} ${s.album} ${s.artist}'.toLowerCase();
+  const bad = [
+    'dj', 'remix', '混音', '串烧',
+    'live', '现场', '演唱会', 'concert', '音乐节', '巡回',
+    '伴唱', '伴奏', 'instrumental', 'karaoke', 'ktv', '卡拉',
+    '不插电', 'unplugged', 'acoustic', '直播', 'demo', '小样', '试唱', '清唱',
+  ];
+  if (bad.any(text.contains)) return true;
+  final d = s.durationSec;
+  if (d != null && d > 0 && d < 60) return true;
+  return false;
+}
+
 class SearchResults {
   const SearchResults({this.songs = const [], this.albums = const [], this.artists = const []});
   final List<Song> songs;

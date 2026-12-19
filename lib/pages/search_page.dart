@@ -261,6 +261,7 @@ class _SearchPageState extends State<SearchPage> {
     final merged = <Song>[];
     for (final list in lists) {
       for (final s in list) {
+        if (isLowQualityOnlineSong(s)) continue; // [xmusic] 在线结果先滤掉 DJ/会员试听短片段
         final key = '${s.title}|${s.artist}'.toLowerCase();
         if (seen.add(key)) merged.add(s);
       }

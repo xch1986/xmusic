@@ -140,18 +140,10 @@ class _HomePageState extends State<HomePage> {
   /// 过滤老歌（开关开 + 年份可确认且早于阈值时剔除）。
   List<Song> _filterOld(List<Song> songs) =>
       songs.where((s) => !widget.settings.isOld(s)).toList();
-  /// 风格为 DJ 的曲目（歌名/歌手/专辑任一带 dj，大小写不敏感）全部过滤，用于榜单/歌单。
-  bool _isDj(Song s) {
-    bool hit(String? v) {
-      if (v == null || v.isEmpty) return false;
-      final l = v.toLowerCase();
-      return l.contains('dj');
-    }
-    return hit(s.title) || hit(s.artist) || hit(s.album);
-  }
+  /// 在线榜单/歌单/电台统一低质过滤（DJ/试听短片段等），规则见 subsonic.dart。
   List<Song> _filterBlacklist(List<Song> songs) =>
       songs
-          .where((s) => !widget.settings.isBlacklisted(s) && !_isDj(s))
+          .where((s) => !widget.settings.isBlacklisted(s) && !isLowQualityOnlineSong(s))
           .toList();
 
   /// 本地推荐：按日期播种 + 当天缓存，每天变化（同日内稳定）。
