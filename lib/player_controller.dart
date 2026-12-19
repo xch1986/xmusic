@@ -820,7 +820,7 @@ class PlayerController extends ChangeNotifier {
 
 
 
-              .timeout(const Duration(seconds: 8));
+              .timeout(const Duration(seconds: 4));
 
 
 
@@ -1350,6 +1350,18 @@ class PlayerController extends ChangeNotifier {
 
 
 
+    // [xmusic] 立即推进 index：连点下一首时第二次能算到真正的下一首，不再因 index 滞后落到同一首。历史记录用 _lastPlayedSong，不受影响。
+
+
+
+    index = i;
+
+
+
+    notifyListeners();
+
+
+
     final s = queue[i];
 
 
@@ -1422,35 +1434,7 @@ class PlayerController extends ChangeNotifier {
 
 
 
-    // 等待player真正停止再加载新URL，防止双播
-
-
-
-    try {
-
-
-
-      await player.processingStateStream.firstWhere(
-
-
-
-        (st) => st == ProcessingState.idle,
-
-
-
-      ).timeout(const Duration(milliseconds: 1500));
-
-
-
-    } catch (_) {}
-
-
-
-    if (token != _playToken) return;
-
-
-
-    await Future.delayed(const Duration(milliseconds: 200));
+    // [xmusic] 删除原 idle 硬等(1500ms)+200ms 延迟：just_audio.stop() 同步完成，setUrl 自行管理状态，这两段是每首切歌约 1.7s 的固定浪费。
 
 
 
@@ -1483,14 +1467,6 @@ class PlayerController extends ChangeNotifier {
 
 
     if (token != _playToken) return;
-
-
-
-    index = i;
-
-
-
-    notifyListeners();
 
 
 
@@ -1642,7 +1618,7 @@ class PlayerController extends ChangeNotifier {
 
 
 
-        ).timeout(const Duration(seconds: 8));
+        ).timeout(const Duration(seconds: 3));
 
 
 
@@ -1750,23 +1726,7 @@ class PlayerController extends ChangeNotifier {
 
 
 
-              try {
-
-
-
-                await player.processingStateStream.firstWhere(
-
-
-
-                  (st) => st == ProcessingState.idle,
-
-
-
-                ).timeout(const Duration(milliseconds: 1500));
-
-
-
-              } catch (_) {}
+              // [xmusic] 换源重播同样去掉 idle 硬等，避免二次切歌再慢 1.5s。
 
 
 
