@@ -203,8 +203,9 @@ class _RootState extends State<Root> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     // 切后台/退出/强制清后台前，保存最新播放状态（曲目+进度+队列），
     // 避免重启后恢复的是最初点开的那首歌而不是退出时正在播的。
-    if (state == AppLifecycleState.paused ||
-        state == AppLifecycleState.detached) {
+    // 车机下电/切后台可能只给 inactive/hidden 或直接杀进程：任何离开前台的状态都落盘一次；
+    // 播放中另有 5 秒周期自动保存兜底。
+    if (state != AppLifecycleState.resumed) {
       _controller?.saveLastState();
     }
   }
@@ -219,7 +220,10 @@ class _RootState extends State<Root> with WidgetsBindingObserver {
         _controller = null;
         _client = null;
       }
-      _controller ??= PlayerController(null, s);
+      if (_controller == null) {
+        _controller = PlayerController(null, s);
+        _controller!.restoreLastState();
+      }
     } else if (_client == null) {
       if (_controller != null) _controller!.dispose(); // 替换占位 controller
       _client = s.buildClient();

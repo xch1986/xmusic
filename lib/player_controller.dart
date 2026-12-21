@@ -150,6 +150,22 @@ class PlayerController extends ChangeNotifier {
 
 
 
+    // 播放中每 5 秒自动存档一次：车机直接掉电/被杀进程时最多丢 5 秒进度。
+
+
+
+    _saveTimer = Timer.periodic(const Duration(seconds: 5), (_) {
+
+
+
+      if (queue.isNotEmpty && player.playing) unawaited(saveLastState());
+
+
+
+    });
+
+
+
     // 睡前模式：监听设置变化，启停倒计时
 
 
@@ -546,6 +562,14 @@ class PlayerController extends ChangeNotifier {
 
 
 
+  Timer? _saveTimer;
+
+
+
+  Future<void> _saveChain = Future.value();
+
+
+
 
 
 
@@ -570,7 +594,35 @@ class PlayerController extends ChangeNotifier {
 
 
 
-  Future<void> saveLastState() async {
+  Future<void> saveLastState() {
+
+
+
+    // 恢复完成前/空队列时不要覆盖已有存档（避免冷启动时被清空）
+
+
+
+    if (queue.isEmpty) return Future.value();
+
+
+
+    _saveChain = _saveChain.then((_) => _writeLastState());
+
+
+
+    return _saveChain;
+
+
+
+  }
+
+
+
+  Future<void> _writeLastState() async {
+
+
+
+    if (queue.isEmpty) return;
 
 
 
@@ -582,7 +634,7 @@ class PlayerController extends ChangeNotifier {
 
 
 
-      await f.writeAsString(jsonEncode({
+      final data = jsonEncode({
 
 
 
@@ -606,6 +658,10 @@ class PlayerController extends ChangeNotifier {
 
 
 
+          'durationSec': s.durationSec,
+
+
+
           'coverArt': s.coverArt, 'coverUrl': s.coverUrl, 'streamUrl': s.streamUrl,
 
 
@@ -618,7 +674,39 @@ class PlayerController extends ChangeNotifier {
 
 
 
-      }));
+      });
+
+
+
+      // 原子写：先写临时文件并 flush，再 rename 覆盖，防止下电瞬间把 JSON 写坏
+
+
+
+      final tmp = File('${f.path}.tmp');
+
+
+
+      await tmp.writeAsString(data, flush: true);
+
+
+
+      try {
+
+
+
+        await tmp.rename(f.path);
+
+
+
+      } catch (_) {
+
+
+
+        await f.writeAsString(data, flush: true);
+
+
+
+      }
 
 
 
@@ -644,11 +732,13 @@ class PlayerController extends ChangeNotifier {
       if (list.isEmpty) return;
       queue = list.map((e) => Song(
         id: e['id'], title: e['title'], artist: e['artist'], album: e['album'],
+        durationSec: (e['durationSec'] as num?)?.toInt(),
         coverArt: e['coverArt'], coverUrl: e['coverUrl'], streamUrl: e['streamUrl'],
         fromExternal: e['fromExternal'] ?? false, externalSource: e['externalSource'],
       )).toList();
       index = (m['index'] as int?) ?? 0;
-      if (index >= queue.length) index = 0;
+      if (index < 0) index = 0;
+      if (index >= queue.length) index = queue.length - 1;
       notifyListeners();
 
       // 用户在这期间已经点过播放/切歌：恢复流程完全让位，避免覆盖。
@@ -667,11 +757,13 @@ class PlayerController extends ChangeNotifier {
         // 原实现硬等 1500ms：上电时叠加网络/服务初始化，界面已出却点不动播放。
         await Future.delayed(const Duration(milliseconds: 200));
         if (_userTookOver) return;
-        await _loadAndPlay(index, autoplay: settings.autoPlay);
         final savedPos = (m['position'] as num?)?.toInt() ?? 0;
-        if (savedPos > 3000) {
-          try { await player.seek(Duration(milliseconds: savedPos)); } catch (_) {}
-        }
+        // 播放进度通过 startPosition 在 setUrl 后、开播前 seek，避免刚播又从头放
+        await _loadAndPlay(index,
+            autoplay: settings.autoPlay,
+            startPosition: savedPos > 3000 ? Duration(milliseconds: savedPos) : null);
+        if (_userTookOver) return;
+        unawaited(saveLastState());
       } catch (_) {
       } finally {
         audioHandler.allowPlay = true;
@@ -1324,7 +1416,7 @@ class PlayerController extends ChangeNotifier {
 
 
 
-  Future<void> _loadAndPlay(int i, {bool autoplay = true}) async {
+  Future<void> _loadAndPlay(int i, {bool autoplay = true, Duration? startPosition}) async {
 
 
 
@@ -1498,6 +1590,22 @@ class PlayerController extends ChangeNotifier {
 
 
 
+    // 断点续播：开播前先 seek 到存档进度（加载完成前的 seek 由 just_audio 排队）
+
+
+
+    if (startPosition != null && startPosition > Duration.zero) {
+
+
+
+      try { await player.seek(startPosition); } catch (_) {}
+
+
+
+    }
+
+
+
     // 播放历史：普通切歌把上一首压入历史并作废前进栈；back/forward 导航走对称双栈。
 
 
@@ -1590,11 +1698,27 @@ class PlayerController extends ChangeNotifier {
 
 
 
-      await player.play();
+      // [xmusic] 不能 await：just_audio 的 play() Future 要到暂停/播完才完成，
+
+
+
+      // await 会卡住后面的试听检测和存档/续播逻辑；这里后台启动。
+
+
+
+      unawaited(player.play());
 
 
 
     }
+
+
+
+    // 曲目一开播立即存档（进度随后由 5 秒周期自动保存刷新）
+
+
+
+    unawaited(saveLastState());
 
 
 
@@ -1774,7 +1898,7 @@ class PlayerController extends ChangeNotifier {
 
 
 
-              if (autoplay) await player.play();
+              if (autoplay) unawaited(player.play());
 
 
 
@@ -2295,23 +2419,63 @@ class PlayerController extends ChangeNotifier {
 
 
 
-    // 无放回洗牌：本轮只从「未播集合」随机抽，整单走完一轮才重复。
+    final n = queue.length;
 
 
 
-    // 手动点播/自动播完都计入已播（见 _loadAndPlay），增删列表按 id 天然兼容，无索引平移问题。
+    final curId = current?.id;
 
 
 
-    final unplayed = <int>[];
+    final curArtist = (current?.artist ?? '').trim().toLowerCase();
 
 
 
-    for (var k = 0; k < queue.length; k++) {
+    final curAlbum = (current?.album ?? '').trim().toLowerCase();
 
 
 
-      if (!_playedThisCycle.contains(queue[k].id)) unplayed.add(k);
+    // 最近窗口：避开刚听过的歌；窗口按队列大小收窄，让候选池始终足够大，
+
+
+
+    // 不再「越抽越少只剩最后一首可选」，避免听多了能猜出下一首。
+
+
+
+    final win = n <= 3 ? 1 : min(_recentIds.length, max(1, n ~/ 2));
+
+
+
+    final recent = _recentIds.length > win
+
+
+
+        ? _recentIds.sublist(_recentIds.length - win)
+
+
+
+        : _recentIds;
+
+
+
+    final blocked = recent.toSet();
+
+
+
+    final cand = <int>[];
+
+
+
+    for (var k = 0; k < n; k++) {
+
+
+
+      if (queue[k].id == curId || blocked.contains(queue[k].id)) continue;
+
+
+
+      cand.add(k);
 
 
 
@@ -2319,31 +2483,15 @@ class PlayerController extends ChangeNotifier {
 
 
 
-    if (unplayed.isEmpty) {
+    if (cand.isEmpty) {
 
 
 
-      // 一轮走完：开新一轮，并把当前曲记为已播，避免跨轮连续重复同一首。
+      for (var k = 0; k < n; k++) {
 
 
 
-      _playedThisCycle.clear();
-
-
-
-      final curId = current?.id;
-
-
-
-      if (curId != null) _playedThisCycle.add(curId);
-
-
-
-      for (var k = 0; k < queue.length; k++) {
-
-
-
-        if (!_playedThisCycle.contains(queue[k].id)) unplayed.add(k);
+        if (queue[k].id != curId) cand.add(k);
 
 
 
@@ -2351,7 +2499,63 @@ class PlayerController extends ChangeNotifier {
 
 
 
-      if (unplayed.isEmpty) return;
+    }
+
+
+
+    if (cand.isEmpty) return;
+
+
+
+    // 动态权重：本轮已播、同歌手、同专辑降权，再加每次随机扰动，
+
+
+
+    // 既保持多样性又让下一首不可预测（不再整单无放回硬轮询）。
+
+
+
+    final weights = <double>[];
+
+
+
+    var total = 0.0;
+
+
+
+    for (final k in cand) {
+
+
+
+      final s = queue[k];
+
+
+
+      var w = 1.0;
+
+
+
+      if (_playedThisCycle.contains(s.id)) w *= 0.45;
+
+
+
+      if (curArtist.isNotEmpty && s.artist.trim().toLowerCase() == curArtist) w *= 0.3;
+
+
+
+      if (curAlbum.isNotEmpty && s.album.trim().toLowerCase() == curAlbum) w *= 0.55;
+
+
+
+      w *= 0.5 + _rnd.nextDouble();
+
+
+
+      weights.add(w);
+
+
+
+      total += w;
 
 
 
@@ -2359,11 +2563,35 @@ class PlayerController extends ChangeNotifier {
 
 
 
-    final pick = unplayed[_rnd.nextInt(unplayed.length)];
+    var r = _rnd.nextDouble() * total;
 
 
 
-    // 先标已播再加载：抽中的歌若加载失败也不回池，本轮自动跳过坏歌
+    var pick = cand.last;
+
+
+
+    for (var j = 0; j < cand.length; j++) {
+
+
+
+      r -= weights[j];
+
+
+
+      if (r <= 0) { pick = cand[j]; break; }
+
+
+
+    }
+
+
+
+    // 本轮已播集合只做软降权；覆盖大半后重置，避免整轮耗尽被推算出来。
+
+
+
+    if (_playedThisCycle.length >= (n * 0.7).ceil()) _playedThisCycle.clear();
 
 
 
@@ -3507,6 +3735,7 @@ class PlayerController extends ChangeNotifier {
     _userTookOver = true;
     if (player.playing) {
       unawaited(player.pause());
+      unawaited(saveLastState());
       return;
     }
     if (queue.isEmpty) return;
@@ -3930,6 +4159,10 @@ class PlayerController extends ChangeNotifier {
 
 
     _stuckTimer.cancel();
+
+
+
+    _saveTimer?.cancel();
 
 
 
