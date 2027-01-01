@@ -449,19 +449,15 @@ class _HomeShellState extends State<HomeShell> {
 
     final isCarScreen = mq.size.shortestSide >= 480;
 
-    // 横屏：真正全屏沉浸（immersiveSticky），隐藏顶部状态栏+底部导航条，额头下巴都收掉
-
     final isLandscape = mq.size.width > mq.size.height;
+
+    // [xmusic] 2027-01-01 取消横屏沉浸：应用内始终显示系统状态栏+导航栏，不再自动隐藏
 
     SystemChrome.setEnabledSystemUIMode(
 
-      isLandscape
+      SystemUiMode.manual,
 
-          ? SystemUiMode.immersiveSticky
-
-          : SystemUiMode.manual,
-
-      overlays: isLandscape ? const [] : SystemUiOverlay.values,
+      overlays: SystemUiOverlay.values,
 
     );
 
